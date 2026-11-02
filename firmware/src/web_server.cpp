@@ -5,11 +5,13 @@
 #include "ha.h"
 #include "ui.h"
 #include "panel.h"
+#include "gifs.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoJson.h>
+#include <LittleFS.h>
 #include <time.h>
 
 namespace web {
@@ -105,6 +107,70 @@ void h_state() {
     send_json(d);
 }
 
+// ── GIF library ─────────────────────────────────────────────────────────────
+File   up_file;
+bool   up_ok = false;
+String up_name, up_err;
+size_t up_budget = 0, up_written = 0;
+
+// "Party Time!.gif" -> "party_time"
+String clean_name(String n) {
+    if (n.endsWith(".gif") || n.endsWith(".GIF")) n.remove(n.length() - 4);
+    n.toLowerCase();
+    String o;
+    for (size_t i = 0; i < n.length() && o.length() < 24; i++) {
+        char c = n[i];
+        o += (isalnum((unsigned char)c) || c == '-' || c == '_') ? c : '_';
+    }
+    return o;
+}
+
+void h_gif_upload() {
+    HTTPUpload& u = server.upload();
+    if (u.status == UPLOAD_FILE_START) {
+        up_ok = false; up_err = ""; up_written = 0;
+        if (!request_allowed() || !server.authenticate(WEB_USER, WEB_PASSWORD)) { up_err = "auth"; return; }
+        up_name = clean_name(server.hasArg("name") ? server.arg("name") : u.filename);
+        if (!gifs::valid_name(up_name.c_str())) { up_err = "bad name"; return; }
+        JsonDocument d; gifs::list(d.to<JsonArray>());
+        size_t existing = 0;
+        for (JsonObject o : d.as<JsonArray>()) if (up_name == (const char*)o["name"]) existing = o["size"];
+        if (!existing && d.as<JsonArray>().size() >= (size_t)gifs::MAX_FILES) { up_err = "too many GIFs"; return; }
+        up_budget = gifs::budget_left() + existing;
+        if (existing) gifs::remove(up_name.c_str());
+        up_file = LittleFS.open(gifs::path(up_name.c_str()), "w");
+        up_ok = (bool)up_file;
+        if (!up_ok) up_err = "cannot write";
+    } else if (u.status == UPLOAD_FILE_WRITE && up_ok) {
+        if (up_written + u.currentSize > up_budget) {
+            up_file.close(); gifs::remove(up_name.c_str()); up_ok = false; up_err = "no space left (OTA reserve)";
+            return;
+        }
+        up_written += up_file.write(u.buf, u.currentSize);
+    } else if (u.status == UPLOAD_FILE_END && up_ok) {
+        up_file.close();
+        int w, h;
+        if (!gifs::check(up_name.c_str(), &w, &h)) { gifs::remove(up_name.c_str()); up_ok = false; up_err = "not a GIF up to 480x480"; }
+    } else if (u.status == UPLOAD_FILE_ABORTED) {
+        if (up_file) up_file.close();
+        if (up_ok) gifs::remove(up_name.c_str());
+        up_ok = false; up_err = "aborted";
+    }
+}
+
+void h_gifs_list() {
+    if (!auth()) return;
+    JsonDocument d;
+    gifs::list(d["files"].to<JsonArray>());
+    d["budget_left"] = gifs::budget_left();
+    FSInfo fi;
+    LittleFS.info(fi);
+    d["fs_total"] = fi.totalBytes;
+    d["fs_used"] = fi.usedBytes;
+    d["current"] = gifs::current();
+    send_json(d);
+}
+
 void h_frame() {
     if (!auth()) return;
     static const char HEX_[] = "0123456789abcdef";
@@ -145,6 +211,34 @@ void begin(std::function<void(uint8_t)> on_change) {
             RGB c = p == "red" ? RGB{255, 0, 0} : p == "green" ? RGB{0, 255, 0} : p == "blue" ? RGB{0, 0, 255} : RGB{255, 255, 255};
             ui::set_test(c, b, 120000);
         }
+        server.send(200, "application/json", "{}");
+    });
+    server.on("/api/gifs", HTTP_GET, h_gifs_list);
+    server.on("/api/gifs", HTTP_POST, [] {
+        if (!auth()) return;
+        if (up_err.length()) server.send(400, "application/json", String("{\"error\":\"") + up_err + "\"}");
+        else                 server.send(200, "application/json", String("{\"name\":\"") + up_name + "\"}");
+    }, h_gif_upload);
+    server.on("/api/gifs/file", HTTP_GET, [] {
+        if (!auth()) return;
+        String n = server.arg("name");
+        File f = gifs::valid_name(n.c_str()) ? LittleFS.open(gifs::path(n.c_str()), "r") : File();
+        if (!f) { server.send(404, "text/plain", "no such GIF"); return; }
+        server.streamFile(f, "image/gif");
+        f.close();
+    });
+    server.on("/api/gifs/delete", HTTP_POST, [] {
+        if (!auth()) return;
+        bool ok = gifs::remove(server.arg("name").c_str());
+        server.send(ok ? 200 : 404, "application/json", ok ? "{}" : "{\"error\":\"not found\"}");
+    });
+    // HA hook: /api/gifs/play?name=party&s=10 (name optional = next GIF; s default 10)
+    server.on("/api/gifs/play", HTTP_POST, [] {
+        if (!auth()) return;
+        String n = server.arg("name");
+        uint32_t s = server.hasArg("s") ? server.arg("s").toInt() : 10;
+        if (n.length() && !gifs::valid_name(n.c_str())) { server.send(400, "application/json", "{\"error\":\"bad name\"}"); return; }
+        ui::play_gif(n.c_str(), (s < 1 ? 1 : s > 600 ? 600 : s) * 1000UL);
         server.send(200, "application/json", "{}");
     });
     server.on("/api/ha/test", HTTP_POST, [] {

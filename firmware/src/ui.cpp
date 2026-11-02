@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "settings.h"
 #include "ha.h"
+#include "gifs.h"
 
 #include <Arduino.h>
 #include <time.h>
@@ -18,6 +19,8 @@ char boot_info[48] = "";
 uint8_t screen = S_CLOCK;
 uint32_t screen_since = 0, wipe_start = 0, boot_since = 0;
 bool wiping = false;
+uint32_t hold_until = 0;        // play_gif(): no rotation until then
+char pending_gif[28] = "";
 bool test_on = false;
 RGB test_col{};
 uint8_t test_bright = 0;
@@ -163,7 +166,17 @@ void draw_boot(uint32_t ms) {
 
 // ── theme ────────────────────────────────────────────────────────────────────
 
-void apply_theme(Canvas& c) {
+void draw_gif(uint32_t ms) {
+    if (!gifs::any()) {
+        cv.text_center(6, "NO GIFS", D);
+        cv.text_center(16, "UPLOAD", B);
+        cv.text_center(23, "ON WEB", D);
+        return;
+    }
+    gifs::render(cv, ms);
+}
+
+void apply_theme(Canvas& c, bool tint_on) {
     const auto& cfg = get();
     static const RGB tint[] = {{61, 255, 114}, {255, 179, 26}, {230, 238, 255}};
     for (int y = 0; y < Canvas::H; y++) {
@@ -171,7 +184,7 @@ void apply_theme(Canvas& c) {
         for (int x = 0; x < Canvas::W; x++) {
             uint8_t* p = c.px + (y * Canvas::W + x) * 3;
             uint16_t r = p[0], g = p[1], b = p[2];
-            if (cfg.theme != COLOR) {
+            if (tint_on && cfg.theme != COLOR) {
                 uint16_t l = (r * 77 + g * 150 + b * 29) >> 8;   // luminance
                 const RGB& t = tint[cfg.theme];
                 r = t.r * l / 255; g = t.g * l / 255; b = t.b * l / 255;
@@ -189,6 +202,7 @@ void draw(uint8_t s, uint32_t ms) {
         case S_TEMP:    draw_temp(ms); break;
         case S_WEATHER: draw_weather(ms); break;
         case S_SENSORS: draw_sensors(ms); break;
+        case S_GIF:     draw_gif(ms); break;
     }
 }
 
@@ -211,6 +225,8 @@ void set_boot(Boot b, const char* info) {
 void show(uint8_t s) {
     if (s >= S_COUNT) return;
     prev = out;
+    if (screen == S_GIF && s != S_GIF) gifs::stop();
+    if (s == S_GIF) { gifs::start(pending_gif); pending_gif[0] = 0; }   // next GIF (or the requested one)
     screen = s;
     screen_since = millis();
     wipe_start = millis();
@@ -222,16 +238,20 @@ uint8_t current() { return screen; }
 const Canvas& render(uint32_t ms) {
     if (test_on && (int32_t)(ms - test_until) >= 0) test_on = false;
     if (test_on) { out.clear(test_col); return out; }
-    if (boot == Boot::Online && ms - screen_since >= get().dwell_s * 1000UL) {
+    bool held = hold_until && (int32_t)(ms - hold_until) < 0;
+    if (hold_until && !held) { hold_until = 0; screen_since = 0; }      // requested GIF done: rotate on
+    uint32_t dwell = (screen == S_GIF ? get().gif_s : get().dwell_s) * 1000UL;
+    if (boot == Boot::Online && !held && ms - screen_since >= dwell) {
         uint8_t n = next_enabled(screen);
         if (n != screen) show(n);
+        else if (screen == S_GIF) show(S_GIF);                         // GIFS only: next GIF
         else screen_since = ms;
     }
-    if (!(get().screens & (1 << screen)) && boot == Boot::Online) show(next_enabled(screen));
+    if (!held && !(get().screens & (1 << screen)) && boot == Boot::Online) show(next_enabled(screen));
 
     draw(screen, ms);
     out = cv;
-    apply_theme(out);
+    apply_theme(out, !(screen == S_GIF && !get().gif_tint));
 
     if (wiping) {                       // CRT-style wipe: a bright line sweeps down over the old picture
         int row = (int)((ms - wipe_start) / 12);
@@ -249,6 +269,12 @@ const Canvas& render(uint32_t ms) {
 }
 
 const Canvas& last() { return out; }
+
+void play_gif(const char* name, uint32_t for_ms) {
+    strlcpy(pending_gif, name ? name : "", sizeof(pending_gif));
+    show(S_GIF);
+    hold_until = millis() + (for_ms ? for_ms : 1);
+}
 
 void set_test(RGB c, uint8_t b, uint32_t for_ms) {
     test_col = c; test_bright = b; test_until = millis() + for_ms; test_on = true;

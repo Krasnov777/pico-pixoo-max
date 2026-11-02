@@ -2,7 +2,7 @@
 // web page (GET/POST /api/config). JSON layout:
 //   wifi.{ssid,pass,host}  time.{tz,ntp,h24}
 //   ha.{url,token,temp,weather,poll_s,extra[{entity,label}]}
-//   display.{bright,theme,scanlines,screens,dwell_s,secbar,night_from,night_to,night_bright}
+//   display.{bright,theme,scanlines,screens,dwell_s,secbar,night_from,night_to,night_bright,gif_s,gif_tint}
 #pragma once
 #include <stdint.h>
 #include <ArduinoJson.h>
@@ -12,7 +12,7 @@ namespace settings {
 constexpr int EXTRA = 4;
 
 enum Theme : uint8_t { GREEN, AMBER, WHITE, COLOR };
-enum Screen : uint8_t { S_CLOCK, S_TEMP, S_WEATHER, S_SENSORS, S_COUNT };
+enum Screen : uint8_t { S_CLOCK, S_TEMP, S_WEATHER, S_SENSORS, S_GIF, S_COUNT };
 
 struct Config {
     char wifi_ssid[33], wifi_pass[65], host[24];
@@ -23,6 +23,8 @@ struct Config {
     uint16_t ha_poll_s;
     uint8_t bright, theme, screens, dwell_s;
     bool scanlines, secbar;
+    uint8_t gif_s;                              // seconds per GIF on the GIFS screen
+    bool gif_tint;                              // phosphor-tint GIFs too (default: full colour)
     uint8_t night_from, night_to, night_bright;   // hours; from == to = no night window
 };
 

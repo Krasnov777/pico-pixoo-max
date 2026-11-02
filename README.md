@@ -5,9 +5,10 @@
 The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED board has its own microcontroller, fed with frames over a 14-pin cable by a Bluetooth SoC on a second board. This project **reverse-engineers that internal link**, removes the Bluetooth board and drives the LED board directly from a **Pico W**. The result is a Wi-Fi display with its own web page and optional Home Assistant data.
 
 <p align="center"><img src="docs/images/screens.png" width="760" alt="The four screens as mirrored by the web page: block clock, outside temperature, weather, sensors"><br>
-<sub>Clock · Outside · Weather · Sensors (green phosphor theme, captured from the device)</sub></p>
+<sub>Clock · Outside · Weather · Sensors (green phosphor theme, captured from the device)</sub><br><img src="docs/images/gifs.png" width="760" alt="GIF mode: fire, heart, blob and plasma playing on the panel"><br><sub>GIF mode with the four starter animations (full colour, scanlines on)</sub><br><img src="docs/images/city-gifs.png" width="760" alt="Ten original animations: Soviet panel blocks at night and a cyberpunk set"><br><sub>The city set: Soviet panel blocks with randomly switching windows, a snowy street, and the cyberpunk scenes</sub></p>
 
 - **Retro screens.** A PETSCII-style block-digit clock with date, outside temperature, condition and a seconds bar. Big outside temperature with humidity. Animated 16×16 weather icons. Up to four extra sensors.
+- **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 16 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), plus fire, heart, blob and plasma.
 - **Looks like an old monitor.** Green, amber or white phosphor tint, or full colour. LED "scanlines" and a CRT-style wipe between screens.
 - **Home Assistant, optional.** Reads a temperature sensor, a weather entity and four more entities over HA's REST API with a long-lived token. Nothing to install on the HA side. Without HA it's a Wi-Fi clock.
 - **Configured from its own web page.** First boot opens a setup hotspot. After that everything is set at `http://<device-ip>/`, including a live mirror of the panel. HTTP Basic auth, a DNS-rebinding/CSRF guard, OTA updates.
@@ -76,6 +77,7 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 | Tab | What |
 |---|---|
 | **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider |
+| **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
 | **DISPLAY** | theme, scanlines, seconds bar, 12/24 h, which screens rotate and for how long, night window with its own brightness (0 = dark) |
 | **HOME ASSISTANT** | URL, token (write-only), **Test connection**, outside-temperature sensor, weather entity, refresh interval, four extra entities with 4-letter labels |
 | **TIME** | time zone (list or any POSIX TZ string), NTP server |
@@ -93,6 +95,30 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 One small request per entity, round-robin over the refresh interval, with a 60 s back-off when HA is unreachable or rejects the token.
 
+## GIFs from Home Assistant
+
+A `rest_command` shows a GIF when something happens (doorbell, washing done, someone home):
+
+```yaml
+rest_command:
+  pixoo_gif:
+    url: "http://<device-ip>/api/gifs/play?name={{ name }}&s={{ seconds | default(10) }}"
+    method: POST
+    username: !secret pixoo_user
+    password: !secret pixoo_password
+```
+
+Then call `rest_command.pixoo_gif` with `name: heart` from an automation.
+
+**Big or wide GIFs** (scenes, 320×320 Divoom exports, artwork) look much better as a hand-picked square crop than squeezed whole into 32×32:
+
+```bash
+python3 tools/gif32.py scene.gif --preview p.png        # look at p.png (32-px grid) and pick a square
+python3 tools/gif32.py scene.gif small.gif --crop 120,40,96 --max-frames 40
+```
+
+Then upload `small.gif` on the GIFS tab. Respect the artists' licences: GIFs you don't own are for your own panel only.
+
 ## API
 
 All routes need HTTP Basic auth and must be addressed to the device itself (Host/Origin guard).
@@ -104,6 +130,9 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
 | `POST /api/screen?n=0..3` | show a screen (clock, outside, weather, sensors) |
 | `POST /api/brightness?v=0..30` | live brightness (Save in the page persists it) |
+| `GET /api/gifs` · `POST /api/gifs` | GIF list + space left · multipart upload (`file`, optional `?name=`) |
+| `GET /api/gifs/file?name=` · `POST /api/gifs/delete?name=` | the GIF itself (previews) · delete |
+| **`POST /api/gifs/play?name=&s=10`** | show one GIF now for `s` seconds, then resume (no `name` = next) |
 | `POST /api/test?p=white\|red\|green\|blue\|off&b=0..30` | solid-colour test pattern, auto-off after 2 min (for power measurements) |
 | `POST /api/ha/test` · `/api/restart` · `/api/reset` | HA connection test, restart, factory reset |
 
@@ -120,6 +149,7 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 
 - **No mDNS.** `MDNS.begin()` (LEAmDNS) hung core 0 right after the Wi-Fi join on this setup, so mDNS is off and `ArduinoOTA.begin(false)` is used. Use the IP.
 - **Watchdog.** A 20 s hardware watchdog reboots the device if core 0 hangs. If core 0 stops looping, core 1 paints `HANG <stage>` on the panel, which is handy when the USB serial dies with it.
+- **OTA leaves its image behind.** The arduino-pico OTA loader never deletes the staged `firmware.bin` (~600 KB) from LittleFS; the firmware removes it at boot (otherwise GIF space is 0).
 - **Brightness 0** is the panel's dimmest step and looks almost dark. 1–30 is the usable range.
 - **Power.** The LED board is powered from the Pico's 3V3 regulator. Stock fed ~3.6 V from the battery rail; at 3.3 V full white is ~300 mA, within what the Pico supplies. Never connect 5 V to P18.
 
@@ -134,6 +164,7 @@ firmware/               PlatformIO project (arduino-pico): see src/*.h for modul
 PROTOCOL.md             the internal mainboard <-> LED-board protocol
 WIRING.md               pads, wiring, power
 docs/REVERSE-ENGINEERING.md   how it was cracked, step by step
+gifs/                   16 original animations (tools/make_starter_gifs.py, tools/make_city_gifs.py)
 prototypes/micropython/ the first working frame sender and diagnostics (MicroPython)
 tools/                  capture decoders (UART, SPI, frames -> PNG) + LogicAnalyzer settings
 captures/               sample logic-analyzer captures to try the decoders on
@@ -142,6 +173,7 @@ captures/               sample logic-analyzer captures to try the decoders on
 ## Credits
 
 - [gusmanb/logicanalyzer](https://github.com/gusmanb/logicanalyzer): turned a spare Pico W into the 100 MS/s logic analyzer that decoded the link.
+- [bitbank2/AnimatedGIF](https://github.com/bitbank2/AnimatedGIF): the GIF decoder.
 - [earlephilhower/arduino-pico](https://github.com/earlephilhower/arduino-pico): the Arduino core.
 - [RomRider/node-divoom-timebox-evo](https://github.com/RomRider/node-divoom-timebox-evo) and [d03n3rfr1tz3/hass-divoom](https://github.com/d03n3rfr1tz3/hass-divoom): the Bluetooth side of Divoom devices, where this started.
 

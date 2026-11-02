@@ -52,6 +52,15 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 .ex .v{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--dim);padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 #msg.bad{background:var(--fg);color:var(--bg);padding:1px 6px;text-shadow:none}
+.gifs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.gif{border:1px solid var(--line);background:var(--panel);padding:8px;text-align:center}
+.gif img{width:96px;height:96px;image-rendering:pixelated;background:#000;display:block;margin:0 auto 6px}
+.gif .n{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gif .s{font-size:11px;color:var(--dim)}
+.gif button{padding:2px 8px;font-size:12px;margin:4px 2px 0}
+.gif.on{border-color:var(--fg);box-shadow:0 0 8px var(--glow)}
+.drop{border:2px dashed var(--dim);padding:18px;text-align:center;margin-bottom:12px;cursor:pointer}
+.drop.over{border-color:var(--fg);box-shadow:0 0 10px var(--glow)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head>
 <body><div class="screen">
@@ -105,6 +114,20 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
  <div id="extras"></div>
 </section>
 
+<section class="tab" id="t-gifs">
+ <h2>GIF LIBRARY</h2>
+ <p class="intro">Animated GIFs for the GIFS screen. 32×32 pixel art looks best; any GIF up to 480×480 is scaled down (Divoom 320×320 exports work). Shown in full colour unless “Tint GIFs” is on.</p>
+ <label class="drop" id="drop">DROP GIFS HERE OR CLICK TO PICK<input type="file" id="gifin" accept="image/gif" multiple hidden></label>
+ <p class="help" id="gifbudget"></p>
+ <div class="gifs" id="giflist"></div>
+ <h2>PLAYBACK</h2>
+ <div class="row">
+  <div class="f"><label>Seconds per GIF</label><input type="number" min="3" max="300" data-k="display.gif_s" data-n></div>
+  <div class="f"><label class="chk" style="margin-top:28px"><input type="checkbox" data-k="display.gif_tint">Tint GIFs with the phosphor colour</label></div>
+ </div>
+ <p class="help">Turn the GIFS screen on under DISPLAY → SCREENS. From Home Assistant: <code>POST /api/gifs/play?name=NAME&amp;s=10</code> shows one GIF right now (a <code>rest_command</code> with the web login).</p>
+</section>
+
 <section class="tab" id="t-time">
  <h2>TIME</h2>
  <div class="f"><label>Time zone</label><select id="tzsel"></select>
@@ -130,8 +153,8 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const TABS=[["live","LIVE"],["display","DISPLAY"],["ha","HOME ASSISTANT"],["time","TIME"],["net","NETWORK"],["sys","SYSTEM"]];
-const SCREENS=["CLOCK","OUTSIDE","WEATHER","SENSORS"];
+const TABS=[["live","LIVE"],["display","DISPLAY"],["gifs","GIFS"],["ha","HOME ASSISTANT"],["time","TIME"],["net","NETWORK"],["sys","SYSTEM"]];
+const SCREENS=["CLOCK","OUTSIDE","WEATHER","SENSORS","GIFS"];
 const TZ=[["Amsterdam / Berlin / Paris","CET-1CEST,M3.5.0,M10.5.0/3"],["London / Lisbon","GMT0BST,M3.5.0/1,M10.5.0"],["Helsinki / Kyiv","EET-2EEST,M3.5.0/3,M10.5.0/4"],["Moscow","MSK-3"],["New York","EST5EDT,M3.10.0,M11.1.0"],["Chicago","CST6CDT,M3.10.0,M11.1.0"],["Los Angeles","PST8PDT,M3.10.0,M11.1.0"],["Tokyo","JST-9"],["UTC","UTC0"]];
 let cfg=null,dirty=false;
 const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
@@ -168,6 +191,28 @@ $("#save").onclick=async()=>{const p=collect();if(cfg.wifi.ssid!=p.wifi.ssid||p.
 $("#hatest").onclick=async()=>{$("#hares").textContent="testing…";try{const p=collect();await api("/api/config","POST",{ha:p.ha});const r=await api("/api/ha/test","POST");$("#hares").textContent=r.code==200?"OK, token accepted":"failed: "+(r.code==401?"token rejected":r.code<0?"unreachable":"HTTP "+r.code)}catch(e){$("#hares").textContent="error "+e.message}};
 $("#restart").onclick=()=>confirm("Restart now?")&&api("/api/restart","POST").then(()=>msg("restarting…"));
 $("#reset").onclick=()=>confirm("Erase all settings (WiFi too)? The device comes back as a hotspot.")&&api("/api/reset","POST").then(()=>msg("reset, restarting…"));
+// gif library
+const kb=n=>(n/1024).toFixed(1)+" KB";
+async function gifs(){try{const r=await api("/api/gifs");r.files.sort((a,b)=>a.name.localeCompare(b.name));
+ $("#gifbudget").textContent=`${r.files.length} GIF(s), ${kb(r.budget_left)} left for more (the rest is kept free for updates).`;
+ $("#giflist").innerHTML=r.files.map(f=>`<div class="gif${f.name==r.current?" on":""}"><img src="/api/gifs/file?name=${encodeURIComponent(f.name)}" alt=""><div class="n">${f.name}</div><div class="s">${kb(f.size)}</div><button data-play="${f.name}">PLAY</button><button data-del="${f.name}">DEL</button></div>`).join("")||'<p class="help">No GIFs yet.</p>';
+ $$("[data-play]").forEach(b=>b.onclick=()=>api("/api/gifs/play?s=20&name="+b.dataset.play,"POST").then(()=>{msg("playing "+b.dataset.play);setTimeout(gifs,500)}));
+ $$("[data-del]").forEach(b=>b.onclick=()=>confirm("Delete "+b.dataset.del+"?")&&api("/api/gifs/delete?name="+b.dataset.del,"POST").then(gifs));
+}catch(e){$("#gifbudget").textContent="?LOAD ERROR "+e.message}}
+async function upload(files){for(const f of files){
+ const h=new Uint8Array(await f.slice(0,10).arrayBuffer());
+ if(String.fromCharCode(...h.slice(0,4))!="GIF8"){msg("?NOT A GIF: "+f.name,1);continue}
+ const w=h[6]|h[7]<<8,ht=h[8]|h[9]<<8;if(w>480||ht>480){msg(`?TOO BIG: ${f.name} is ${w}x${ht}, max 480x480`,1);continue}
+ msg(`uploading ${f.name} (${w}x${ht}, ${kb(f.size)})…`);
+ const fd=new FormData();fd.append("file",f,f.name);
+ const r=await fetch("/api/gifs",{method:"POST",body:fd});const j=await r.json().catch(()=>({}));
+ if(!r.ok){msg(`?UPLOAD ERROR ${f.name}: ${j.error||r.status}`,1);break}
+ msg("uploaded "+j.name)}
+ gifs()}
+$("#gifin").onchange=e=>upload([...e.target.files]);
+const dz=$("#drop");dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};dz.ondragleave=()=>dz.classList.remove("over");
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over");upload([...e.dataTransfer.files])};
+$("#b-gifs").addEventListener("click",gifs);
 // live panel
 const ctx=$("#led").getContext("2d");
 async function frame(){if(!$("#t-live").classList.contains("show"))return;try{const h=await api("/api/frame");ctx.fillStyle="#000";ctx.fillRect(0,0,320,320);
@@ -179,5 +224,5 @@ async function state(){try{const s=await api("/api/state");
  $("#sys").innerHTML=[["Firmware",s.version],["Uptime",Math.floor(s.uptime/60)+" min"],["WiFi",s.wifi+" "+(s.rssi?s.rssi+" dBm":"")],["Address",s.ip+" / "+s.host+".local"],["Home Assistant",s.ha],["Panel",(s.panel_ok?"link ok":"no reply")+", "+s.frames+" frames"],["Free memory",s.heap+" bytes"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
  (s.extra||[]).forEach((v,i)=>{const e=$("#xv"+i);if(e)e.textContent=v});}catch(e){$("#status").textContent="?DEVICE NOT RESPONDING"}}
 setInterval(state,3000);
-(async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();tab((location.hash||"#live").slice(1))})();
+(async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();tab((location.hash||"#live").slice(1));if(location.hash=="#gifs")gifs()})();
 </script></body></html>)HTML";

@@ -15,6 +15,7 @@
 #include "panel.h"
 #include "ha.h"
 #include "ui.h"
+#include "gifs.h"
 #include "gfx.h"
 #include "web_server.h"
 
@@ -153,6 +154,7 @@ void on_settings_changed(uint8_t ch) {
 void setup() {
     Serial.begin(115200);
     settings::begin();
+    gifs::begin();
     apply_time();
     const char* id = rp2040.getChipID();               // hex string; the last 4 digits name the hotspot
     snprintf(ap_name, sizeof(ap_name), "PIXOO-%s", id + (strlen(id) > 4 ? strlen(id) - 4 : 0));

@@ -31,6 +31,8 @@ void defaults() {
     cfg.night_from   = 23;
     cfg.night_to     = 7;
     cfg.night_bright = 2;
+    cfg.gif_s        = 15;
+    cfg.gif_tint     = false;
 }
 
 template <size_t N>
@@ -89,6 +91,7 @@ void to_json(JsonDocument& d, bool with_secrets) {
     ds["bright"] = cfg.bright;     ds["theme"] = cfg.theme;      ds["scanlines"] = cfg.scanlines;
     ds["screens"] = cfg.screens;   ds["dwell_s"] = cfg.dwell_s;  ds["secbar"] = cfg.secbar;
     ds["night_from"] = cfg.night_from; ds["night_to"] = cfg.night_to; ds["night_bright"] = cfg.night_bright;
+    ds["gif_s"] = cfg.gif_s;         ds["gif_tint"] = cfg.gif_tint;
 }
 
 uint8_t apply(JsonVariantConst p) {
@@ -109,7 +112,8 @@ uint8_t apply(JsonVariantConst p) {
     if (num(ds["bright"], cfg.bright, 0, 30) | num(ds["theme"], cfg.theme, 0, COLOR) | flag(ds["scanlines"], cfg.scanlines)
         | num(ds["screens"], cfg.screens, 0, (1 << S_COUNT) - 1) | num(ds["dwell_s"], cfg.dwell_s, 3, 120)
         | flag(ds["secbar"], cfg.secbar) | num(ds["night_from"], cfg.night_from, 0, 23)
-        | num(ds["night_to"], cfg.night_to, 0, 23) | num(ds["night_bright"], cfg.night_bright, 0, 30))
+        | num(ds["night_to"], cfg.night_to, 0, 23) | num(ds["night_bright"], cfg.night_bright, 0, 30)
+        | num(ds["gif_s"], cfg.gif_s, 3, 300) | flag(ds["gif_tint"], cfg.gif_tint))
         ch |= CH_DISPLAY;
     if (!cfg.screens) cfg.screens = 1 << S_CLOCK;
     return ch;
