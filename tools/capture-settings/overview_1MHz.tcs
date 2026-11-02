@@ -1,0 +1,64 @@
+{
+ "Frequency": 1000000,
+ "PreTriggerSamples": 1000,
+ "PostTriggerSamples": 60000,
+ "LoopCount": 0,
+ "MeasureBursts": false,
+ "CaptureChannels": [
+  {
+   "ChannelNumber": 0,
+   "ChannelName": "FFC1_P3",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 1,
+   "ChannelName": "FFC4_P14",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 2,
+   "ChannelName": "FFC5_P15",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 3,
+   "ChannelName": "FFC6_P16",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 4,
+   "ChannelName": "FFC7_RX0",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 5,
+   "ChannelName": "FFC8_P11",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 6,
+   "ChannelName": "FFC9_P10",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 7,
+   "ChannelName": "FFC10_P9",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 8,
+   "ChannelName": "FFC11_P17",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 9,
+   "ChannelName": "FFC13_P13",
+   "Hidden": false
+  }
+ ],
+ "TriggerType": 0,
+ "TriggerChannel": 0,
+ "TriggerInverted": false,
+ "TriggerBitCount": 1,
+ "TriggerPattern": 0
+}

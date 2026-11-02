@@ -1,0 +1,29 @@
+{
+ "Frequency": 100000000,
+ "PreTriggerSamples": 50,
+ "PostTriggerSamples": 13000,
+ "LoopCount": 6,
+ "MeasureBursts": false,
+ "CaptureChannels": [
+  {
+   "ChannelNumber": 5,
+   "ChannelName": "FFC8_P11",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 6,
+   "ChannelName": "FFC9_P10",
+   "Hidden": false
+  },
+  {
+   "ChannelNumber": 7,
+   "ChannelName": "FFC10_P9",
+   "Hidden": false
+  }
+ ],
+ "TriggerType": 0,
+ "TriggerChannel": 5,
+ "TriggerInverted": true,
+ "TriggerBitCount": 1,
+ "TriggerPattern": 0
+}
