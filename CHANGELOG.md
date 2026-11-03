@@ -4,6 +4,10 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.7.2
+
+- **GAMES tab:** the game picker, the arrow pad and the keyboard controls moved from LIVE to their own tab, which has no panel mirror (watch the panel itself). LIVE is back to the mirror, screen buttons, brightness and the notification test, and its mirror no longer pauses.
+
 ## 0.7.1
 
 - The LIVE tab's panel mirror pauses while you play a game from the page (it showed 10 fps before). Every `/api/frame` costs the device time it needs for the game. The mirror shows PLAYING / watch the panel, and comes back 20 s after the last key.

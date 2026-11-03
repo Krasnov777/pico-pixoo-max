@@ -11,7 +11,7 @@ The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED
   - **Clock:** PETSCII-style block digits that roll like an odometer when they change, a breathing colon, a seconds comet that sweeps smoothly, the date, and the weather from HA: an animated icon, the outside temperature, and the condition and humidity taking turns.
   - **Climate:** one page for outside and one per room (up to four), with temperature and humidity. MDI-style thermometer and water-drop icons fill up to the reading, the numbers roll in, and the pages slide.
   - **GIFs:** the next GIF every few seconds while the screen is up.
-  - **Games: Snake, Blocks, Shooter.** The device plays them itself, live and never the same twice, and you can take any of them over from the web page's arrow pad (or the keyboard arrows / WASD). After 15 s without input the computer plays again.
+  - **Games: Snake, Blocks, Shooter.** The device plays them itself, live and never the same twice, and you can take any of them over from the web page's GAMES tab (arrow pad, or the keyboard arrows / WASD). After 15 s without input the computer plays again.
     - **Snake:** smooth half-cell motion. The AI takes the shortest path to the apple only if it can still reach its tail.
     - **Blocks:** randomly generated shapes of 1–4 cells fall into a 10×15 well and full rows clear. The AI tries every rotation and column. Human: ◀ ▶ move, ▲ turns, ▼ drops.
     - **Shooter:** a ship over a scrolling starfield; wobbling drones that shoot back, two-hit rocks and fast zig-zaggers; explosions; waves that get denser; three lives. Human: ◀ ▶ move, ▲ rapid fire. The ship fires on its own.
@@ -88,7 +88,8 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots (paused while you play a game from the page), screen buttons, game picker + arrow pad, a live brightness slider, notification test buttons |
+| **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider, notification test buttons |
+| **GAMES** | game picker (SNAKE, BLOCKS, SHOOTER), arrow pad, keyboard arrows / WASD, score and HI. No mirror here: watch the panel |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
 | **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
 | **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |
