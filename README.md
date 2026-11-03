@@ -86,13 +86,17 @@ pio run                                     # first build downloads the toolchai
 
 A single self-contained page in the firmware (works over the hotspot too), with scanlines and phosphor glow, in the style of [PET-PC](https://github.com/Krasnov777/esp32-pet-pc).
 
+<p align="center"><img src="docs/images/web-display.png" width="560" alt="The DISPLAY tab of the web page: BRIGHTNESS, LOOK and ROTATION cards in green phosphor"></p>
+
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots, screen buttons |
-| **GAMES** | game picker (SNAKE, BLOCKS, SHOOTER), arrow pad, keyboard arrows / WASD, score and HI. No mirror here: watch the panel |
-| **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
-| **DISPLAY** | live brightness slider, theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
-| **SYSTEM** | status; Home Assistant (URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times); time zone (list or any POSIX TZ string) and NTP server; Wi-Fi and device name (DHCP host name); restart, factory reset |
+| **LIVE** | the panel mirrored as glowing dots, SHOW NOW buttons with the current screen highlighted |
+| **GAMES** | game selector (SNAKE, BLOCKS, SHOOTER), arrow pad, keyboard arrows / WASD, score box (who plays, SCORE, HI). No mirror here: watch the panel |
+| **DISPLAY** | BRIGHTNESS (live slider, night window with its own brightness), LOOK (theme with a colour picker for the custom tint, scanlines, seconds bar, 12/24 h), ROTATION (per screen on/off and seconds, full cycle length) |
+| **GIFS** | PLAYBACK (seconds per GIF, tint on/off), LIBRARY (used/free meter, drag-and-drop upload, previews, play now, delete) |
+| **SYSTEM** | jump buttons to: STATUS; HOME ASSISTANT (URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity with current values, refresh interval); ROOMS (four rooms: label, temperature, humidity, current values); NOTIFICATIONS (doorbell and door sensors with their display times); TIME (time zone list or any POSIX TZ string, NTP server); WI-FI (network, device name); DEVICE (restart, factory reset) |
+
+The header shows time, Wi-Fi signal, HA and panel link at a glance, and the save bar at the bottom has **Discard** and **Save**.
 
 ## Home Assistant
 
@@ -156,7 +160,7 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 
 | Route | |
 |---|---|
-| `GET /api/state` | status: version, uptime, Wi-Fi, HA status and last request time, safe mode, panel link, frames sent, current readings |
+| `GET /api/state` | status: version, uptime, Wi-Fi, HA status and last request time, safe mode, panel link, frames sent, current screen (`screen`), current readings |
 | `GET /api/config` · `POST /api/config` | settings as JSON. POST merges a partial patch; empty `wifi.pass` / `ha.token` keep the stored secret |
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
 | `POST /api/screen?n=0..5` | show a screen (clock, climate, GIFs, snake, blocks, shooter) for its time, even if it isn't in the rotation |

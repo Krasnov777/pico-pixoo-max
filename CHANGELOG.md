@@ -4,6 +4,18 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.7.5
+
+- **Web page reworked:** every tab is a column of cards, and settings rows put the label on the left and the control on the right (stacked on phones).
+  - **Header:** status chips for time, Wi-Fi signal, HA and panel link (highlighted when something is wrong), plus a banner in safe mode.
+  - **LIVE:** the mirror next to a SHOW NOW card; the screen on the panel is highlighted.
+  - **GAMES:** a SNAKE / BLOCKS / SHOOTER selector, the arrow pad and a score box (who is playing, SCORE, HI).
+  - **DISPLAY:** cards for BRIGHTNESS (slider with its value, night window), LOOK and ROTATION (with the full cycle length).
+  - **GIFS:** PLAYBACK first, then a LIBRARY card with a used/free meter.
+  - **SYSTEM:** jump buttons for STATUS, HOME ASSISTANT, ROOMS, NOTIFICATIONS, TIME, WI-FI and DEVICE. Outside temperature/humidity show their current values.
+  - **Save bar:** a Discard button next to Save, and a warning before leaving with unsaved changes.
+- `/api/state` reports `screen` (the screen on the panel).
+
 ## 0.7.4
 
 - **Tabs regrouped:** the brightness slider moved to DISPLAY; HOME ASSISTANT, TIME and NETWORK are now sections of the SYSTEM tab (old `#ha`/`#time`/`#net` links open SYSTEM). The tabs are LIVE, GAMES, DISPLAY, GIFS, SYSTEM.

@@ -99,6 +99,7 @@ void h_state() {
     d["streaming"] = stream::active(millis());
     d["ha_ms"] = ha::last_ms();
     d["panel_ok"] = panel::link_ok();
+    d["screen"] = ui::current();
     int hg = games::human_game();
     d["game"]["playing"] = hg >= 0 ? games::name((games::Id)hg) : "";
     if (hg >= 0) {
