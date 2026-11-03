@@ -4,6 +4,10 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## Unreleased
+
+- Default rotation times: clock 60 s, climate 30 s, GIFs 60 s, each game 30 s (all were 60 s). Saved settings keep their own times.
+
 ## 0.6.0
 
 - **Two more game screens, BLOCKS and SHOOTER** (in the rotation by default at 60 s each; the rotation now has six screens). Like SNAKE, the device plays them itself and you can take over from the web page.
