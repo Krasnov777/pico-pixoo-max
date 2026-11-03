@@ -188,7 +188,11 @@ def lzw_encode(px, m):
     return bytes(out)
 
 
-def write_gif(path, frames, pal):
+def write_gif(path, frames, pal, diff=False):
+    """frames: [(indices, delay_ms)]. diff=True stores each frame after the first
+    as only the rectangle that changed (disposal "keep"), which makes mostly-still
+    animations several times smaller. The firmware's decoder draws sub-frames
+    over the previous picture, so it plays them as usual."""
     n = max(1, (len(pal) - 1).bit_length())
     pal = pal + [(0, 0, 0)] * ((1 << n) - len(pal))
     m = max(2, n)
@@ -196,10 +200,17 @@ def write_gif(path, frames, pal):
     for c in pal:
         g += bytes(c)
     g += b"\x21\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00"
+    prev = None
     for idx, delay in frames:
+        x0, y0, x1, y1 = 0, 0, N, N
+        if diff and prev is not None:
+            ch = [i for i in range(N * N) if idx[i] != prev[i]] or [0]
+            xs, ys = [i % N for i in ch], [i // N for i in ch]
+            x0, y0, x1, y1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
+        prev = idx
         g += b"\x21\xF9\x04" + struct.pack("<BHBB", 0x04, max(2, round(delay / 10)), 0, 0)
-        g += b"\x2C" + struct.pack("<HHHHB", 0, 0, N, N, 0)
-        data = lzw_encode(idx, m)
+        g += b"\x2C" + struct.pack("<HHHHB", x0, y0, x1 - x0, y1 - y0, 0)
+        data = lzw_encode([idx[y * N + x] for y in range(y0, y1) for x in range(x0, x1)], m)
         g.append(m)
         for i in range(0, len(data), 255):
             g.append(len(data[i:i + 255])); g += data[i:i + 255]

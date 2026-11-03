@@ -43,6 +43,7 @@ Screens reworked; notifications cut down to the doorbell and the door. Settings 
 
 ## Unreleased (content)
 
+- `snake` (`tools/make_game_gifs.py`): a self-playing snake game. `gif32.write_gif(..., diff=True)` stores only the changed rectangle per frame (8.5 KB instead of 25 KB); the device plays such GIFs as usual.
 - Twelve original city animations in `gifs/` (`tools/make_city_gifs.py`): `panelka-night`, `panelka-snow`, `snow-street`, `cyber-rain`, `synthwave`, `neon-open`, `sky-traffic`, `cyber-eye`, `data-rain`, `data-rain-sl`, `rooftop-cat`, `vending`. All loop seamlessly.
 - `tools/gif32.py`: converts any animated GIF into a cropped 32×32 one (square crop, area-average scaling, frame thinning, real LZW). `tools/contact_sheet.py` for previews.
 

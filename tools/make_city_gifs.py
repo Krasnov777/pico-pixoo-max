@@ -80,7 +80,7 @@ def text(f, x, y, s, c, scale=1):
         x += 4 * scale
 
 
-def save(name, frames, delay, out):
+def save(name, frames, delay, out, diff=False):
     hist = {}
     for f in frames:
         for c in f.p:
@@ -92,7 +92,7 @@ def save(name, frames, delay, out):
         if c not in look:
             look[c] = min(range(len(pal)), key=lambda i: sum((c[j] - pal[i][j]) ** 2 for j in range(3)))
         return look[c]
-    size = gif32.write_gif(os.path.join(out, name + ".gif"), [([near(c) for c in f.p], delay) for f in frames], pal)
+    size = gif32.write_gif(os.path.join(out, name + ".gif"), [([near(c) for c in f.p], delay) for f in frames], pal, diff)
     print(f"{name}.gif: {len(frames)} frames, {len(pal)} colours, {size / 1024:.1f} KB")
     return size
 

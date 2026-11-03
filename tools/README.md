@@ -10,9 +10,10 @@ Decoders used to reverse-engineer the link, with Python 3 and no dependencies. C
 | `spi.py <csv> [rise\|fall] [offset]` | decodes CS-framed SPI transfers (CS = P11, SCK = P10, MOSI = P9) |
 | `frame2png.py <csv> <out.png>` | rebuilds the 32×32 frame from the 7 transfers (skips damaged packets) |
 | `loopscan.py <dir>` | scans a folder of captures for unusual activity (used in the brightness hunt) |
-| `gif32.py <in.gif> [out.gif] [--crop x,y,size] [--max-frames N] [--preview p.png] [--info]` | converts any animated GIF into a small 32×32 GIF for the panel: square crop (centre by default), area-average or `--nearest` scaling, frame thinning that keeps the duration, ≤255 colours, real LZW. No dependencies |
+| `gif32.py <in.gif> [out.gif] [--crop x,y,size] [--max-frames N] [--preview p.png] [--info]` | converts any animated GIF into a small 32×32 GIF for the panel: square crop (centre by default), area-average or `--nearest` scaling, frame thinning that keeps the duration, ≤255 colours, real LZW. No dependencies. As a library, `write_gif(..., diff=True)` stores each frame as only the rectangle that changed |
 | `make_icons.py [preview.png]` | the pixel icon set (weather, doorbell and door, clock mini icons) → `firmware/src/icons_gen.h`, plus a preview sheet |
 | `make_city_gifs.py [dir]` | the twelve city animations: two Soviet panel blocks (random window switching, seamless loops), a snowy street, and the cyberpunk scenes, incl. code rain with a word in the middle (`data_rain_sl(out, word=…)`, letters in `SL`) |
+| `make_game_gifs.py [dir]` | `snake`: a self-playing snake game on 2×2-pixel cells (shortest path to the apple, as long as it can still reach its tail; after 12 apples it crashes into the wall, then GAME OVER and the score). Seeded, so the same every time. Saved with change-only frames: 8.5 KB instead of 25 KB |
 | `contact_sheet.py out.png <frame> a.gif …` | a contact sheet of 32×32 GIFs (5 per row) for checking a set |
 | `make_starter_gifs.py` | regenerates the four starter GIFs in `../gifs/` (includes a tiny GIF encoder) |
 | `grab.py <ip> <password> <screen 0-2\|-> <out.png>` | grabs the live frame from a running device (0 clock, 1 climate, 2 GIFs) |

@@ -12,7 +12,7 @@ The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED
   - **Climate:** one page for outside and one per room (up to four), with temperature and humidity. MDI-style thermometer and water-drop icons fill up to the reading, the numbers roll in, and the pages slide.
   - **GIFs:** the next GIF every few seconds while the screen is up.
 - **Smooth.** Rendered at 50 fps, the panel's own refresh rate. Animations run on the clock time, so a slow network request never slows them down.
-- **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 16 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), plus fire, heart, blob and plasma.
+- **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 17 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), a self-playing snake game, plus fire, heart, blob and plasma.
 - **Looks like an old monitor.** Green, amber or white phosphor tint, full colour, or a custom tint from a colour picker (GIFs keep their own colours). LED "scanlines" and a CRT-style wipe between screens.
 - **Doorbell and door notifications.** The device watches two HA binary sensors itself (no automations needed): the doorbell rings a shaking bell (VISITOR), and the door shows OPEN or CLOSED with a swinging-door animation. Full screen, pulsing border, over everything, and bright enough to see at night.
 - **Safe mode.** If the firmware keeps restarting (four starts in a row that don't last two minutes), it comes up with only Wi-Fi, the web page and OTA, so a fixed build can still be flashed without a USB cable.
@@ -185,7 +185,7 @@ firmware/               PlatformIO project (arduino-pico): see src/*.h for modul
 PROTOCOL.md             the internal mainboard <-> LED-board protocol
 WIRING.md               pads, wiring, power
 docs/REVERSE-ENGINEERING.md   how it was cracked, step by step
-gifs/                   16 original animations (tools/make_starter_gifs.py, tools/make_city_gifs.py)
+gifs/                   17 original animations (tools/make_starter_gifs.py, make_city_gifs.py, make_game_gifs.py)
 tools/                  GIF/icon generators, decoders, grab.py, host/ (screen preview on a computer)
 prototypes/micropython/ the first working frame sender and diagnostics (MicroPython)
 tools/                  capture decoders (UART, SPI, frames -> PNG) + LogicAnalyzer settings
