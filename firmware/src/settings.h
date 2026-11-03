@@ -14,7 +14,7 @@ namespace settings {
 constexpr int ROOMS = 4;
 
 enum Theme : uint8_t { GREEN, AMBER, WHITE, COLOR, CUSTOM };   // CUSTOM: tint in `color`, never on GIFs
-enum Screen : uint8_t { S_CLOCK, S_CLIMATE, S_GIF, S_COUNT };
+enum Screen : uint8_t { S_CLOCK, S_CLIMATE, S_GIF, S_GAME, S_COUNT };
 
 struct Config {
     char wifi_ssid[33], wifi_pass[65], host[24];

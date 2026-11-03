@@ -5,5 +5,5 @@ set -e
 H=$(cd "$(dirname "$0")" && pwd); F="$H/../../firmware"
 ${CXX:-c++} -std=c++17 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
   -include "$H/stub/Arduino.h" -I"$H/stub" -I"$F/src" -I"$F/.pio/libdeps/pixoo/ArduinoJson/src" \
-  "$H/preview.cpp" "$F/src/ui.cpp" "$F/src/gfx.cpp" "$F/src/icons.cpp" "$F/src/settings.cpp" -o "$H/preview"
+  "$H/preview.cpp" "$F/src/ui.cpp" "$F/src/gfx.cpp" "$F/src/icons.cpp" "$F/src/settings.cpp" "$F/src/snake.cpp" -o "$H/preview"
 echo "built $H/preview"

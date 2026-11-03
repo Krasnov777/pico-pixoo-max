@@ -11,6 +11,7 @@ The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED
   - **Clock:** PETSCII-style block digits that roll like an odometer when they change, a breathing colon, a seconds comet that sweeps smoothly, the date, and the weather from HA: an animated icon, the outside temperature, and the condition and humidity taking turns.
   - **Climate:** one page for outside and one per room (up to four), with temperature and humidity. MDI-style thermometer and water-drop icons fill up to the reading, the numbers roll in, and the pages slide.
   - **GIFs:** the next GIF every few seconds while the screen is up.
+  - **Snake:** a live snake game that the device plays itself, smoothly in half-cell steps, never the same twice. Press an arrow on the web page (or the keyboard arrows / WASD) to take over; after 15 s without input the computer plays again.
 - **Smooth.** Rendered at 50 fps, the panel's own refresh rate. Animations run on the clock time, so a slow network request never slows them down.
 - **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 17 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), a self-playing snake game, plus fire, heart, blob and plasma.
 - **Looks like an old monitor.** Green, amber or white phosphor tint, full colour, or a custom tint from a colour picker (GIFs keep their own colours). LED "scanlines" and a CRT-style wipe between screens.
@@ -83,7 +84,7 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider, notification test buttons |
+| **LIVE** | the panel mirrored as glowing dots (10 fps while you play), screen buttons, the SNAKE arrow pad, a live brightness slider, notification test buttons |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
 | **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
 | **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |
@@ -143,7 +144,8 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 | `GET /api/state` | status: version, uptime, Wi-Fi, HA status and last request time, safe mode, panel link, frames sent, current readings |
 | `GET /api/config` · `POST /api/config` | settings as JSON. POST merges a partial patch; empty `wifi.pass` / `ha.token` keep the stored secret |
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
-| `POST /api/screen?n=0..2` | show a screen (clock, climate, GIFs) for its time, even if it isn't in the rotation |
+| `POST /api/screen?n=0..3` | show a screen (clock, climate, GIFs, snake) for its time, even if it isn't in the rotation |
+| `POST /api/game?dir=up\|right\|down\|left` | take over the snake / steer it; returns the score and best |
 | `POST /api/brightness?v=0..30` | live brightness (Save in the page persists it) |
 | `POST /api/notify?event=doorbell\|open\|closed` · `?clear=1` | show a notification now (test) / end it |
 | `GET /api/icons` | notification + weather icon names |
@@ -159,6 +161,8 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 python3 ~/.platformio/packages/framework-arduinopico/tools/espota.py \
   -i <device-ip> -p 2040 -a <OTA_PASSWORD> -f .pio/build/pixoo/firmware.bin -r
 ```
+
+Compressed images work too, and need a third less space for the update: `gzip -9 -k firmware.bin`, then send `firmware.bin.gz` (the OTA bootloader unpacks it).
 
 The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer). The device connects back to your computer, so a firewall between them must allow that (`-P <port>` pins the port). Settings survive updates.
 
@@ -179,6 +183,7 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 firmware/               PlatformIO project (arduino-pico): see src/*.h for module docs
   src/panel.cpp         PIO SPI link to the LED board (core 1, 50 Hz)
   src/ui.cpp, gfx.cpp   screens, notifications, 3x5 font, block digits, themes
+  src/snake.cpp         SNAKE screen: game, AI, human control
   src/icons.cpp         pixel icons (icons_gen.h is generated by tools/make_icons.py)
   src/ha.cpp            Home Assistant REST client
   src/web_server.cpp    web page + API (web_page.h is the page)

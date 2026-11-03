@@ -4,6 +4,18 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.5.1
+
+- SNAKE: a brighter, more strongly pulsing apple, so it stands out in the phosphor themes too.
+
+## 0.5.0
+
+- **SNAKE screen** (fourth screen, in the rotation by default at 60 s): a live snake game on a 15×15 board of 2×2-pixel cells, drawn in half-cell steps.
+  - The device plays it itself: shortest path to the apple, as long as it can still reach its own tail afterwards. After a random 12–36 apples it gets careless and crashes. Then GAME OVER and the score.
+  - **Playable from the web page:** an arrow pad on the LIVE tab (and the keyboard arrows / WASD) calls `POST /api/game?dir=`, which hands the snake to you. The border turns blue, and it starts slow and speeds up with each apple. The screen stays up while you play. The mirror refreshes at 10 fps while you play. 15 s without input: the computer plays again. The best score since boot is shown as HI.
+  - All game state is static (~1.5 KB of RAM); the code is ~6 KB of flash.
+- Compressed OTA: `gzip -9` the image (625 KB → 414 KB); the bootloader unpacks it.
+
 ## 0.4.4
 
 - **Custom colour theme:** a fifth theme (`display.theme` 4) tints the clock, climate and boot screens in a colour picked on the DISPLAY tab (`display.color`, `"#rrggbb"`). The panel previews the colour as you pick, and it's saved right away. GIFs and notifications keep their own colours.
