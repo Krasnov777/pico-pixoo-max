@@ -4,6 +4,19 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.6.0
+
+- **Two more game screens, BLOCKS and SHOOTER** (in the rotation by default at 60 s each; the rotation now has six screens). Like SNAKE, the device plays them itself and you can take over from the web page.
+  - **BLOCKS:** randomly generated shapes of 1–4 cells fall into a 10×15 well of 2×2 cells, with the next shape and the score on the right; full rows flash and clear (1/3/5/8 points).
+    - AI: tries every rotation and column, scores height, holes, bumpiness and rows, and steers the shape there. After 25–65 shapes it drops them anywhere.
+    - Human: ◀ ▶ move, ▲ turns (nudging off walls), ▼ drops; a faint preview shows where the shape will land; it speeds up with the score.
+  - **SHOOTER:** a ship over a three-speed scrolling starfield. Drones wobble and shoot back (1 point), rocks take two hits (2), zig-zaggers are fast (3). Explosions are particles. The waves get denser and faster. Three lives with blinking invulnerability.
+    - AI: dodges what is about to hit it, otherwise lines up under the lowest enemy; after 30–110 s it gets sloppy.
+    - Human: ◀ ▶ move, ▲ rapid fire for 3 s, ▼ stops; the ship fires on its own.
+- `games.h`: one interface for all games. `/api/game?game=snake|blocks|shooter&dir=`; taking one over hands the others back to the AI; `/api/state` reports `game.playing`. LIVE tab: a game picker with per-game hints. Holding a key repeats moves in BLOCKS and SHOOTER.
+- A game's clock only runs while its screen is shown, so games pause instead of being simulated in the background.
+- Both games: ~9 KB of flash, ~1.5 KB of RAM. Image 634 KB (420 KB gzip).
+
 ## 0.5.1
 
 - SNAKE: a brighter, more strongly pulsing apple, so it stands out in the phosphor themes too.

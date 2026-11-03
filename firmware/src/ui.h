@@ -2,7 +2,7 @@
 // applies the theme (phosphor tint, scanlines) and returns it for the panel.
 //
 // Screens (settings::Screen): CLOCK (time, date, weather), CLIMATE (outside +
-// rooms, temperature and humidity, one page each), GIFS and SNAKE (snake.h). Each has its own
+// rooms, temperature and humidity, one page each), GIFS and the games SNAKE, BLOCKS, SHOOTER (games.h). Each has its own
 // time in the rotation. Notifications (doorbell, door) are drawn on top.
 #pragma once
 #include <stdint.h>

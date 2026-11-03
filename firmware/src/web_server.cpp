@@ -7,7 +7,7 @@
 #include "panel.h"
 #include "gifs.h"
 #include "icons.h"
-#include "snake.h"
+#include "games.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -97,9 +97,12 @@ void h_state() {
     d["safe_mode"] = safe;
     d["ha_ms"] = ha::last_ms();
     d["panel_ok"] = panel::link_ok();
-    d["game"]["human"] = snake::human();
-    d["game"]["score"] = snake::score();
-    d["game"]["best"] = snake::best();
+    int hg = games::human_game();
+    d["game"]["playing"] = hg >= 0 ? games::name((games::Id)hg) : "";
+    if (hg >= 0) {
+        d["game"]["score"] = games::score((games::Id)hg);
+        d["game"]["best"] = games::best((games::Id)hg);
+    }
     d["frames"] = panel::frames_sent();
     d["heap"] = rp2040.getFreeHeap();
     time_t t = time(nullptr);
@@ -266,14 +269,19 @@ void begin(std::function<void(uint8_t)> on_change) {
         else { server.send(400, "application/json", "{\"error\":\"event: doorbell, open or closed\"}"); return; }
         server.send(200, "application/json", "{}");
     });
-    // SNAKE: /api/game?dir=up|right|down|left takes over the snake (or steers it)
+    // Games: /api/game?game=snake|blocks|shooter&dir=up|right|down|left takes the game over (or plays it)
     server.on("/api/game", HTTP_POST, [] {
         if (!auth()) return;
-        String d = server.arg("dir");
+        String d = server.arg("dir"), g = server.hasArg("game") ? server.arg("game") : String("snake");
         int n = d == "up" ? 0 : d == "right" ? 1 : d == "down" ? 2 : d == "left" ? 3 : -1;
-        if (n < 0) { server.send(400, "application/json", "{\"error\":\"dir: up, right, down or left\"}"); return; }
-        snake::input((snake::Dir)n);
-        server.send(200, "application/json", String("{\"score\":") + snake::score() + ",\"best\":" + snake::best() + "}");
+        int id = -1;
+        for (int i = 0; i < games::COUNT; i++) if (g == games::name((games::Id)i)) id = i;
+        if (n < 0 || id < 0) {
+            server.send(400, "application/json", "{\"error\":\"game: snake, blocks or shooter; dir: up, right, down or left\"}");
+            return;
+        }
+        games::input((games::Id)id, (games::Dir)n);
+        server.send(200, "application/json", String("{\"score\":") + games::score((games::Id)id) + ",\"best\":" + games::best((games::Id)id) + "}");
     });
     server.on("/api/icons", HTTP_GET, [] {
         if (!auth()) return;

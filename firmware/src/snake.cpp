@@ -1,4 +1,8 @@
-#include "snake.h"
+// SNAKE: a snake game on a 15x15 board of 2x2-pixel cells, drawn in half-cell
+// steps. The AI takes the shortest path to the apple as long as it can still
+// reach its own tail afterwards; after a random number of apples it gets
+// careless and crashes. Human: the arrows steer.
+#include "games.h"
 
 #include <Arduino.h>
 #include <math.h>
@@ -6,6 +10,11 @@
 #include <string.h>
 
 namespace snake {
+using games::Dir;
+using games::UP;
+using games::RIGHT;
+using games::DOWN;
+using games::LEFT;
 namespace {
 
 constexpr int N = 15, CELLS = N * N;
@@ -239,18 +248,7 @@ void draw(Canvas& c, uint32_t ms) {
     RGB edge = is_human ? BORDER_P1 : BORDER;
     for (int i = 0; i < Canvas::W; i++) { c.set(i, 0, edge); c.set(i, 31, edge); c.set(0, i, edge); c.set(31, i, edge); }
 
-    if (phase == OVER) {
-        bool blink = ms - phase_at > 2000 && ((ms - phase_at) / 300) % 2;
-        if (!blink) { c.text_center(5, "GAME", RGB{255, 70, 70}); c.text_center(12, "OVER", RGB{255, 70, 70}); }
-        char s[12];
-        snprintf(s, sizeof(s), "%02u", points);
-        c.text_center(20, s, SPARK);
-        if (is_human) {
-            snprintf(s, sizeof(s), "HI %u", best_score);
-            c.text_center(26, s, col::DIM);
-        }
-        return;
-    }
+    if (phase == OVER) { games::game_over(c, ms - phase_at, points, is_human, best_score); return; }
 
     int shown = len;
     RGB flash{};
@@ -294,6 +292,7 @@ void input(Dir d) {
 }
 
 bool human() { return is_human && millis() - last_input < IDLE_MS + 4000; }
+void quit() { if (is_human) { is_human = false; phase = OVER; len = 0; } }
 uint16_t score() { return points; }
 uint16_t best() { return best_score; }
 

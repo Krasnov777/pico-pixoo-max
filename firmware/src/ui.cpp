@@ -3,7 +3,7 @@
 #include "ha.h"
 #include "gifs.h"
 #include "icons.h"
-#include "snake.h"
+#include "games.h"
 
 #include <Arduino.h>
 #include <time.h>
@@ -393,7 +393,7 @@ void draw(uint8_t s, uint32_t ms) {
         case S_CLOCK:   draw_clock(ms); break;
         case S_CLIMATE: draw_climate(ms); break;
         case S_GIF:     draw_gif(ms); break;
-        case S_GAME:    snake::draw(cv, ms); break;
+        case S_SNAKE: case S_BLOCKS: case S_SHOOTER: games::draw((games::Id)(s - S_SNAKE), cv, ms); break;
     }
 }
 
@@ -454,8 +454,9 @@ const Canvas& render(uint32_t ms) {
         apply_theme(out, false);                                // full colour: it should grab attention
         return out;
     }
-    if (boot == Boot::Online && snake::human() && screen != S_GAME) show(S_GAME);   // someone is playing
-    bool held = (hold_until && (int32_t)(ms - hold_until) < 0) || (screen == S_GAME && snake::human());
+    int hg = games::human_game();                                   // someone is playing: stay on that game
+    if (boot == Boot::Online && hg >= 0 && screen != S_SNAKE + hg) show(S_SNAKE + hg);
+    bool held = (hold_until && (int32_t)(ms - hold_until) < 0) || (hg >= 0 && screen == S_SNAKE + hg);
     if (hold_until && !held) { hold_until = 0; gif_locked = false; screen_since = 0; }   // manual pick over: rotate on
     if (boot == Boot::Online && !held) {
         if (!usable(screen)) {

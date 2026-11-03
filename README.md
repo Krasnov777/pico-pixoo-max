@@ -7,11 +7,14 @@ The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED
 <p align="center"><img src="docs/images/screens.png" width="760" alt="Captured from the device: the clock with weather, three climate pages (outside, living room, bedroom) with thermometer and water-drop icons, and the doorbell and door-open notifications"><br>
 <sub>Clock · Climate (outside, two rooms) · Doorbell · Door open (green phosphor theme, captured from the device)</sub><br><img src="docs/images/gifs.png" width="760" alt="GIF mode: fire, heart, blob and plasma playing on the panel"><br><sub>GIF mode with the four starter animations (full colour, scanlines on)</sub><br><img src="docs/images/city-gifs.png" width="760" alt="Ten original animations: Soviet panel blocks at night and a cyberpunk set"><br><sub>The city set: Soviet panel blocks with randomly switching windows, a snowy street, and the cyberpunk scenes</sub></p>
 
-- **Three screens, each with its own time.** Which ones rotate, and for how many seconds each (60 by default), is set on the web page.
+- **Six screens, each with its own time.** Which ones rotate, and for how many seconds each (60 by default), is set on the web page.
   - **Clock:** PETSCII-style block digits that roll like an odometer when they change, a breathing colon, a seconds comet that sweeps smoothly, the date, and the weather from HA: an animated icon, the outside temperature, and the condition and humidity taking turns.
   - **Climate:** one page for outside and one per room (up to four), with temperature and humidity. MDI-style thermometer and water-drop icons fill up to the reading, the numbers roll in, and the pages slide.
   - **GIFs:** the next GIF every few seconds while the screen is up.
-  - **Snake:** a live snake game that the device plays itself, smoothly in half-cell steps, never the same twice. Press an arrow on the web page (or the keyboard arrows / WASD) to take over; after 15 s without input the computer plays again.
+  - **Games: Snake, Blocks, Shooter.** The device plays them itself, live and never the same twice, and you can take any of them over from the web page's arrow pad (or the keyboard arrows / WASD). After 15 s without input the computer plays again.
+    - **Snake:** smooth half-cell motion. The AI takes the shortest path to the apple only if it can still reach its tail.
+    - **Blocks:** randomly generated shapes of 1–4 cells fall into a 10×15 well and full rows clear. The AI tries every rotation and column. Human: ◀ ▶ move, ▲ turns, ▼ drops.
+    - **Shooter:** a ship over a scrolling starfield; wobbling drones that shoot back, two-hit rocks and fast zig-zaggers; explosions; waves that get denser; three lives. Human: ◀ ▶ move, ▲ rapid fire. The ship fires on its own.
 - **Smooth.** Rendered at 50 fps, the panel's own refresh rate. Animations run on the clock time, so a slow network request never slows them down.
 - **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 17 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), a self-playing snake game, plus fire, heart, blob and plasma.
 - **Looks like an old monitor.** Green, amber or white phosphor tint, full colour, or a custom tint from a colour picker (GIFs keep their own colours). LED "scanlines" and a CRT-style wipe between screens.
@@ -84,7 +87,7 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots (10 fps while you play), screen buttons, the SNAKE arrow pad, a live brightness slider, notification test buttons |
+| **LIVE** | the panel mirrored as glowing dots (10 fps while you play), screen buttons, game picker + arrow pad, a live brightness slider, notification test buttons |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
 | **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
 | **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |
@@ -144,8 +147,8 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 | `GET /api/state` | status: version, uptime, Wi-Fi, HA status and last request time, safe mode, panel link, frames sent, current readings |
 | `GET /api/config` · `POST /api/config` | settings as JSON. POST merges a partial patch; empty `wifi.pass` / `ha.token` keep the stored secret |
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
-| `POST /api/screen?n=0..3` | show a screen (clock, climate, GIFs, snake) for its time, even if it isn't in the rotation |
-| `POST /api/game?dir=up\|right\|down\|left` | take over the snake / steer it; returns the score and best |
+| `POST /api/screen?n=0..5` | show a screen (clock, climate, GIFs, snake, blocks, shooter) for its time, even if it isn't in the rotation |
+| `POST /api/game?game=snake\|blocks\|shooter&dir=up\|right\|down\|left` | take a game over / play it; returns the score and best |
 | `POST /api/brightness?v=0..30` | live brightness (Save in the page persists it) |
 | `POST /api/notify?event=doorbell\|open\|closed` · `?clear=1` | show a notification now (test) / end it |
 | `GET /api/icons` | notification + weather icon names |
@@ -183,7 +186,8 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 firmware/               PlatformIO project (arduino-pico): see src/*.h for module docs
   src/panel.cpp         PIO SPI link to the LED board (core 1, 50 Hz)
   src/ui.cpp, gfx.cpp   screens, notifications, 3x5 font, block digits, themes
-  src/snake.cpp         SNAKE screen: game, AI, human control
+  src/games.cpp         game screens: dispatch, shared GAME OVER
+  src/snake.cpp, blocks.cpp, shooter.cpp   the games, each with its AI
   src/icons.cpp         pixel icons (icons_gen.h is generated by tools/make_icons.py)
   src/ha.cpp            Home Assistant REST client
   src/web_server.cpp    web page + API (web_page.h is the page)

@@ -78,8 +78,9 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 <section class="tab" id="t-live">
  <div class="mon"><canvas id="led" width="320" height="320"></canvas></div>
  <div class="center" id="scrbtns"></div>
- <h2>SNAKE</h2>
- <p class="intro">Press an arrow (or the keyboard arrows / WASD) to take the snake over from the computer. The mirror above speeds up while you play. After 15 s without a key, the computer plays again.</p>
+ <h2>GAMES</h2>
+ <div class="center" id="gamebtns"></div>
+ <p class="intro" id="gamehelp"></p>
  <div class="pad"><span></span><button data-dir="up">▲</button><span></span><button data-dir="left">◀</button><span class="sc" id="gscore"></span><button data-dir="right">▶</button><span></span><button data-dir="down">▼</button><span></span></div>
  <h2>BRIGHTNESS</h2>
  <div class="f"><input type="range" min="0" max="30" data-k="display.bright" id="br_live"><p class="help">0 is the panel's dimmest step, 30 its brightest. Applied immediately; Save keeps it.</p></div>
@@ -180,7 +181,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TABS=[["live","LIVE"],["display","DISPLAY"],["gifs","GIFS"],["ha","HOME ASSISTANT"],["time","TIME"],["net","NETWORK"],["sys","SYSTEM"]];
-const SCREENS=["CLOCK","CLIMATE","GIFS","SNAKE"];
+const SCREENS=["CLOCK","CLIMATE","GIFS","SNAKE","BLOCKS","SHOOTER"];
 const TZ=[["Amsterdam / Berlin / Paris","CET-1CEST,M3.5.0,M10.5.0/3"],["London / Lisbon","GMT0BST,M3.5.0/1,M10.5.0"],["Helsinki / Kyiv","EET-2EEST,M3.5.0/3,M10.5.0/4"],["Moscow","MSK-3"],["New York","EST5EDT,M3.10.0,M11.1.0"],["Chicago","CST6CDT,M3.10.0,M11.1.0"],["Los Angeles","PST8PDT,M3.10.0,M11.1.0"],["Tokyo","JST-9"],["UTC","UTC0"]];
 let cfg=null,dirty=false;
 const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
@@ -222,11 +223,16 @@ $("#hatest").onclick=async()=>{$("#hares").textContent="testing…";try{const p=
 $("#restart").onclick=()=>confirm("Restart now?")&&api("/api/restart","POST").then(()=>msg("restarting…"));
 $("#reset").onclick=()=>confirm("Erase all settings (WiFi too)? The device comes back as a hotspot.")&&api("/api/reset","POST").then(()=>msg("reset, restarting…"));
 // snake: arrow pad + keyboard; the mirror runs at 10 fps while playing
-let fastUntil=0;
-function play(d){fastUntil=Date.now()+20000;api("/api/game?dir="+d,"POST").then(r=>{$("#gscore").textContent=`SCORE ${r.score}\nHI ${r.best}`}).catch(()=>{})}
+let fastUntil=0,game=localStorage.game||"snake";
+const GAMES={snake:"Arrows steer the snake.",blocks:"◀ ▶ move, ▲ turns the shape, ▼ drops it.",shooter:"◀ ▶ move the ship, ▲ rapid fire for 3 s, ▼ stops. It fires on its own."};
+function pick(g){game=localStorage.game=g;$$("[data-game]").forEach(b=>b.classList.toggle("on",b.dataset.game==g));
+ $("#gamehelp").textContent=GAMES[g]+" The first key takes the game over from the computer (the panel switches to it, the mirror above runs at 10 fps). After 15 s without a key the computer plays again.";$("#gscore").textContent=""}
+Object.keys(GAMES).forEach(g=>{const b=document.createElement("button");b.textContent=g.toUpperCase();b.dataset.game=g;b.onclick=()=>pick(g);$("#gamebtns").append(b," ")});pick(game);
+let lastKey=0;
+function play(d){fastUntil=Date.now()+20000;api(`/api/game?game=${game}&dir=${d}`,"POST").then(r=>{$("#gscore").textContent=`SCORE ${r.score}\nHI ${r.best}`}).catch(()=>{})}
 $$("[data-dir]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();play(b.dataset.dir)}));
 const KEYS={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
-document.addEventListener("keydown",e=>{if(!$("#t-live").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const d=KEYS[e.key];if(d){e.preventDefault();if(!e.repeat)play(d)}});
+document.addEventListener("keydown",e=>{if(!$("#t-live").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const d=KEYS[e.key];if(d){e.preventDefault();const now=Date.now();if(e.repeat&&(game=="snake"||now-lastKey<90))return;lastKey=now;play(d)}});
 // notification test
 $$("[data-ev]").forEach(b=>b.onclick=()=>api("/api/notify?event="+b.dataset.ev,"POST").then(()=>msg("notification shown")).catch(e=>msg("?NOTIFY ERROR "+e.message,1)));
 $("#n_clear").onclick=()=>api("/api/notify?clear=1","POST");
@@ -261,7 +267,7 @@ async function frame(){if(!$("#t-live").classList.contains("show"))return;try{co
 async function state(){try{const s=await api("/api/state");
  $("#status").textContent=`${s.time||"--:--"} · ${s.wifi} ${s.ip} · HA ${s.ha} · PANEL ${s.panel_ok?"OK":"NO LINK"}`;
  $("#sys").innerHTML=[["Firmware",s.version],["Uptime",Math.floor(s.uptime/60)+" min"],["WiFi",s.wifi+" "+(s.rssi?s.rssi+" dBm":"")],["Address",s.ip+" / "+s.host+".local"],["Home Assistant",s.ha],["Panel",(s.panel_ok?"link ok":"no reply")+", "+s.frames+" frames"],["HA request",s.ha_ms+" ms"],["Free memory",s.heap+" bytes"],["Mode",s.safe_mode?"SAFE MODE (crash loop detected: only web + OTA run)":"normal"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
- if(s.game&&s.game.human)$("#gscore").textContent=`SCORE ${s.game.score}\nHI ${s.game.best}`;
+ if(s.game&&s.game.playing)$("#gscore").textContent=`SCORE ${s.game.score}\nHI ${s.game.best}`;
  (s.rooms||[]).forEach((v,i)=>{const e=$("#xv"+i);if(e)e.textContent=v.filter(x=>x!="--").join(" ")||"--"});}catch(e){$("#status").textContent="?DEVICE NOT RESPONDING"}}
 setInterval(state,3000);
 (async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();tab((location.hash||"#live").slice(1));if(location.hash=="#gifs")gifs()})();
