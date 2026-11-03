@@ -4,6 +4,14 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.7.4
+
+- **Tabs regrouped:** the brightness slider moved to DISPLAY; HOME ASSISTANT, TIME and NETWORK are now sections of the SYSTEM tab (old `#ha`/`#time`/`#net` links open SYSTEM). The tabs are LIVE, GAMES, DISPLAY, GIFS, SYSTEM.
+
+## 0.7.3
+
+- **LIVE tab:** the notification test buttons are gone; LIVE is now the mirror, screen buttons and brightness. `POST /api/notify` still works for testing from a script.
+
 ## 0.7.2
 
 - **GAMES tab:** the game picker, the arrow pad and the keyboard controls moved from LIVE to their own tab, which has no panel mirror (watch the panel itself). LIVE is back to the mirror, screen buttons, brightness and the notification test, and its mirror no longer pauses.

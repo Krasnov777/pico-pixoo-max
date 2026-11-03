@@ -78,11 +78,6 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 <section class="tab" id="t-live">
  <div class="mon"><canvas id="led" width="320" height="320"></canvas></div>
  <div class="center" id="scrbtns"></div>
- <h2>BRIGHTNESS</h2>
- <div class="f"><input type="range" min="0" max="30" data-k="display.bright" id="br_live"><p class="help">0 is the panel's dimmest step, 30 its brightest. Applied immediately; Save keeps it.</p></div>
- <h2>NOTIFICATION TEST</h2>
- <p class="intro">What the panel shows when the doorbell rings or the door opens/closes (set up under HOME ASSISTANT).</p>
- <div class="f"><button data-ev="doorbell">Doorbell</button> <button data-ev="open">Door open</button> <button data-ev="closed">Door closed</button> <button id="n_clear">Clear</button></div>
 </section>
 
 <section class="tab" id="t-games">
@@ -94,6 +89,8 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 </section>
 
 <section class="tab" id="t-display">
+ <h2>BRIGHTNESS</h2>
+ <div class="f"><input type="range" min="0" max="30" data-k="display.bright" id="br_live"><p class="help">0 is the panel's dimmest step, 30 its brightest. Applied immediately; Save keeps it.</p></div>
  <h2>LOOK</h2>
  <div class="f"><label>Theme</label><select data-k="display.theme" data-n><option value="0">Green phosphor</option><option value="1">Amber phosphor</option><option value="2">White phosphor</option><option value="3">Full colour</option><option value="4">Custom colour</option></select>
   <p class="help">Phosphor themes tint everything in one colour, like an old monitor. Full colour shows the icons in their own colours. Custom colour tints the clock and climate screens in a colour you pick; GIFs keep theirs.</p></div>
@@ -115,8 +112,24 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
  </div>
 </section>
 
-<section class="tab" id="t-ha">
- <h2>CONNECTION</h2>
+<section class="tab" id="t-gifs">
+ <h2>GIF LIBRARY</h2>
+ <p class="intro">Animated GIFs for the GIFS screen. 32×32 pixel art looks best; any GIF up to 480×480 is scaled down (Divoom 320×320 exports work). Shown in full colour unless “Tint GIFs” is on.</p>
+ <label class="drop" id="drop">DROP GIFS HERE OR CLICK TO PICK<input type="file" id="gifin" accept="image/gif" multiple hidden></label>
+ <p class="help" id="gifbudget"></p>
+ <div class="gifs" id="giflist"></div>
+ <h2>PLAYBACK</h2>
+ <div class="row">
+  <div class="f"><label>Seconds per GIF</label><input type="number" min="3" max="300" data-k="display.gif_s" data-n></div>
+  <div class="f"><label class="chk" style="margin-top:28px"><input type="checkbox" data-k="display.gif_tint">Tint GIFs with the phosphor colour</label></div>
+ </div>
+ <p class="help">The GIFS screen (DISPLAY → SCREENS) plays the next GIF every “Seconds per GIF” while it's up. From Home Assistant: <code>POST /api/gifs/play?name=NAME&amp;s=10</code> shows one GIF right now (a <code>rest_command</code> with the web login).</p>
+</section>
+
+<section class="tab" id="t-sys">
+ <h2>STATUS</h2>
+ <table id="sys"></table>
+ <h2>HOME ASSISTANT</h2>
  <p class="intro">In Home Assistant: your profile → Security → Long-lived access tokens → Create token.</p>
  <div class="f"><label>Home Assistant URL</label><input type="text" data-k="ha.url" placeholder="http://homeassistant.local:8123"><p class="help">With the port. https works too.</p></div>
  <div class="f"><label>Token</label><input type="password" data-k="ha.token" id="tok" autocomplete="off"><p class="help" id="tokhelp"></p></div>
@@ -143,39 +156,14 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
   <div class="f"><label>Seconds</label><input type="number" min="2" max="120" data-k="notify.door_s" data-n></div>
  </div>
  <div class="f"><label class="chk"><input type="checkbox" data-k="notify.closed">Also show when the door closes</label></div>
-</section>
-
-<section class="tab" id="t-gifs">
- <h2>GIF LIBRARY</h2>
- <p class="intro">Animated GIFs for the GIFS screen. 32×32 pixel art looks best; any GIF up to 480×480 is scaled down (Divoom 320×320 exports work). Shown in full colour unless “Tint GIFs” is on.</p>
- <label class="drop" id="drop">DROP GIFS HERE OR CLICK TO PICK<input type="file" id="gifin" accept="image/gif" multiple hidden></label>
- <p class="help" id="gifbudget"></p>
- <div class="gifs" id="giflist"></div>
- <h2>PLAYBACK</h2>
- <div class="row">
-  <div class="f"><label>Seconds per GIF</label><input type="number" min="3" max="300" data-k="display.gif_s" data-n></div>
-  <div class="f"><label class="chk" style="margin-top:28px"><input type="checkbox" data-k="display.gif_tint">Tint GIFs with the phosphor colour</label></div>
- </div>
- <p class="help">The GIFS screen (DISPLAY → SCREENS) plays the next GIF every “Seconds per GIF” while it's up. From Home Assistant: <code>POST /api/gifs/play?name=NAME&amp;s=10</code> shows one GIF right now (a <code>rest_command</code> with the web login).</p>
-</section>
-
-<section class="tab" id="t-time">
  <h2>TIME</h2>
  <div class="f"><label>Time zone</label><select id="tzsel"></select>
   <input type="text" data-k="time.tz" id="tz" style="margin-top:6px"><p class="help">A POSIX TZ string; pick from the list or type your own.</p></div>
  <div class="f"><label>Time server</label><input type="text" data-k="time.ntp"></div>
-</section>
-
-<section class="tab" id="t-net">
  <h2>WIFI</h2>
  <div class="f"><label>Network (2.4 GHz)</label><input type="text" data-k="wifi.ssid"></div>
  <div class="f"><label>Password</label><input type="password" data-k="wifi.pass" id="wpass" autocomplete="off"><p class="help" id="wpasshelp"></p></div>
  <div class="f"><label>Device name</label><input type="text" data-k="wifi.host"><p class="help">Sent to the router as the DHCP host name. Open the page by IP (mDNS is off: .local names don't cross VLANs).</p></div>
-</section>
-
-<section class="tab" id="t-sys">
- <h2>STATUS</h2>
- <table id="sys"></table>
  <h2>ACTIONS</h2>
  <div class="f"><button id="restart">Restart</button> <button id="reset">Factory reset</button></div>
 </section>
@@ -184,7 +172,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const TABS=[["live","LIVE"],["games","GAMES"],["display","DISPLAY"],["gifs","GIFS"],["ha","HOME ASSISTANT"],["time","TIME"],["net","NETWORK"],["sys","SYSTEM"]];
+const TABS=[["live","LIVE"],["games","GAMES"],["display","DISPLAY"],["gifs","GIFS"],["sys","SYSTEM"]];
 const SCREENS=["CLOCK","CLIMATE","GIFS","SNAKE","BLOCKS","SHOOTER"];
 const TZ=[["Amsterdam / Berlin / Paris","CET-1CEST,M3.5.0,M10.5.0/3"],["London / Lisbon","GMT0BST,M3.5.0/1,M10.5.0"],["Helsinki / Kyiv","EET-2EEST,M3.5.0/3,M10.5.0/4"],["Moscow","MSK-3"],["New York","EST5EDT,M3.10.0,M11.1.0"],["Chicago","CST6CDT,M3.10.0,M11.1.0"],["Los Angeles","PST8PDT,M3.10.0,M11.1.0"],["Tokyo","JST-9"],["UTC","UTC0"]];
 let cfg=null,dirty=false;
@@ -237,9 +225,6 @@ function play(d){api(`/api/game?game=${game}&dir=${d}`,"POST").then(r=>{$("#gsco
 $$("[data-dir]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();play(b.dataset.dir)}));
 const KEYS={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 document.addEventListener("keydown",e=>{if(!$("#t-games").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const d=KEYS[e.key];if(d){e.preventDefault();const now=Date.now();if(e.repeat&&(game=="snake"||now-lastKey<90))return;lastKey=now;play(d)}});
-// notification test
-$$("[data-ev]").forEach(b=>b.onclick=()=>api("/api/notify?event="+b.dataset.ev,"POST").then(()=>msg("notification shown")).catch(e=>msg("?NOTIFY ERROR "+e.message,1)));
-$("#n_clear").onclick=()=>api("/api/notify?clear=1","POST");
 // gif library
 const kb=n=>(n/1024).toFixed(1)+" KB";
 async function gifs(){try{const r=await api("/api/gifs");r.files.sort((a,b)=>a.name.localeCompare(b.name));
@@ -274,5 +259,5 @@ async function state(){try{const s=await api("/api/state");
  if(s.game&&s.game.playing)$("#gscore").textContent=`SCORE ${s.game.score}\nHI ${s.game.best}`;
  (s.rooms||[]).forEach((v,i)=>{const e=$("#xv"+i);if(e)e.textContent=v.filter(x=>x!="--").join(" ")||"--"});}catch(e){$("#status").textContent="?DEVICE NOT RESPONDING"}}
 setInterval(state,3000);
-(async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();tab((location.hash||"#live").slice(1));if(location.hash=="#gifs")gifs()})();
+(async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();{let h=(location.hash||"#live").slice(1);if(["ha","time","net"].includes(h))h="sys";tab(h)}if(location.hash=="#gifs")gifs()})();
 </script></body></html>)HTML";

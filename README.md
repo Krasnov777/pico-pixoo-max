@@ -88,19 +88,16 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider, notification test buttons |
+| **LIVE** | the panel mirrored as glowing dots, screen buttons |
 | **GAMES** | game picker (SNAKE, BLOCKS, SHOOTER), arrow pad, keyboard arrows / WASD, score and HI. No mirror here: watch the panel |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
-| **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
-| **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |
-| **TIME** | time zone (list or any POSIX TZ string), NTP server |
-| **NETWORK** | Wi-Fi, device name (DHCP host name) |
-| **SYSTEM** | status, restart, factory reset |
+| **DISPLAY** | live brightness slider, theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
+| **SYSTEM** | status; Home Assistant (URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times); time zone (list or any POSIX TZ string) and NTP server; Wi-Fi and device name (DHCP host name); restart, factory reset |
 
 ## Home Assistant
 
 1. In HA: profile → **Security** → **Long-lived access tokens** → **Create token**. A non-admin HA user just for devices is a good idea.
-2. **HOME ASSISTANT** tab: your HA URL with the port (`http://homeassistant.local:8123`, https works too), the token, then **Test connection**.
+2. **SYSTEM** tab, HOME ASSISTANT section: your HA URL with the port (`http://homeassistant.local:8123`, https works too), the token, then **Test connection**.
 3. Entities:
    - **Weather:** any `weather.*` entity (condition, temperature, humidity).
    - **Outside temperature / humidity:** numeric sensors. Left empty, the weather entity's values are used.
@@ -114,7 +111,7 @@ One small request per entity: a quick first round after boot, then round-robin o
 <p align="center"><img src="docs/images/icons.png" width="760" alt="All pixel icons: weather conditions, the doorbell and door icons, and the 8x8 clock icons, with their animation frames"><br>
 <sub>The icon set with its animation frames: weather (top), doorbell and door, and the 8×8 clock icons</sub></p>
 
-The device polls the doorbell and door sensors itself, so HA needs no automation or `rest_command`. The doorbell shows a shaking bell with **VISITOR**; the door shows **OPEN** or **CLOSED** (closed can be turned off). How long each stays up is set on the HOME ASSISTANT tab. While one is shown, the panel is at least at half brightness, also in the night window. The LIVE tab has buttons to try them, which call `POST /api/notify?event=doorbell|open|closed` (`?clear=1` ends one early).
+The device polls the doorbell and door sensors itself, so HA needs no automation or `rest_command`. The doorbell shows a shaking bell with **VISITOR**; the door shows **OPEN** or **CLOSED** (closed can be turned off). How long each stays up is set on the SYSTEM tab (HOME ASSISTANT section). While one is shown, the panel is at least at half brightness, also in the night window. To try one without the sensors, call `POST /api/notify?event=doorbell|open|closed` (`?clear=1` ends one early).
 
 ## Streaming
 
