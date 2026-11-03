@@ -11,10 +11,12 @@ Decoders used to reverse-engineer the link, with Python 3 and no dependencies. C
 | `frame2png.py <csv> <out.png>` | rebuilds the 32×32 frame from the 7 transfers (skips damaged packets) |
 | `loopscan.py <dir>` | scans a folder of captures for unusual activity (used in the brightness hunt) |
 | `gif32.py <in.gif> [out.gif] [--crop x,y,size] [--max-frames N] [--preview p.png] [--info]` | converts any animated GIF into a small 32×32 GIF for the panel: square crop (centre by default), area-average or `--nearest` scaling, frame thinning that keeps the duration, ≤255 colours, real LZW. No dependencies |
+| `make_icons.py [preview.png]` | the pixel icon set (weather, doorbell and door, clock mini icons) → `firmware/src/icons_gen.h`, plus a preview sheet |
 | `make_city_gifs.py [dir]` | the twelve city animations: two Soviet panel blocks (random window switching, seamless loops), a snowy street, and the cyberpunk scenes, incl. code rain with a word in the middle (`data_rain_sl(out, word=…)`, letters in `SL`) |
 | `contact_sheet.py out.png <frame> a.gif …` | a contact sheet of 32×32 GIFs (5 per row) for checking a set |
 | `make_starter_gifs.py` | regenerates the four starter GIFs in `../gifs/` (includes a tiny GIF encoder) |
-| `grab.py <ip> <password> <screen\|-> <out.png>` | grabs the live frame from a running device |
+| `grab.py <ip> <password> <screen 0-2\|-> <out.png>` | grabs the live frame from a running device (0 clock, 1 climate, 2 GIFs) |
+| `host/build.sh`, `host/preview [theme] [#rrggbb]`, `host/sheet.py` | **host preview**: builds the real screen code (ui, gfx, icons, settings) for the computer with fake HA data and a fake clock, under AddressSanitizer. Renders ~135 s of the rotation into `frames.bin`; `sheet.py` turns chosen moments into a PNG contact sheet. For checking screen changes before an OTA update, when there is no USB cable to recover with |
 
 `capture-settings/`:
 - `overview_1MHz` (all 10 lines, 61 ms);

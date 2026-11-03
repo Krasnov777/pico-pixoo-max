@@ -51,10 +51,11 @@ void power_pins(bool on) {
 void xfer(const uint8_t* b, size_t n) {
     gpio_put(PIN_CS, 0);
     for (size_t i = 0; i < n; i++) pio_sm_put_blocking(pio, sm, (uint32_t)b[i] << 24);
-    // Done when the state machine stalls on the empty FIFO (last bit shifted out).
-    const uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm);
-    pio->fdebug = stall;
-    while (!(pio->fdebug & stall)) tight_loop_contents();
+    // Done when the FIFO is empty and the last byte has shifted out. Bounded:
+    // never spin forever on a missed flag (core 1 would freeze the panel).
+    uint32_t t0 = time_us_32();
+    while (!pio_sm_is_tx_fifo_empty(pio, sm) && time_us_32() - t0 < 2000) tight_loop_contents();
+    busy_wait_us_32(8 * 1000000 / PANEL_SPI_HZ + 2);           // last byte on the wire
     gpio_put(PIN_CS, 1);
 }
 

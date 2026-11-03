@@ -4,12 +4,19 @@
 
 The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED board has its own microcontroller, fed with frames over a 14-pin cable by a Bluetooth SoC on a second board. This project **reverse-engineers that internal link**, removes the Bluetooth board and drives the LED board directly from a **Pico W**. The result is a Wi-Fi display with its own web page and optional Home Assistant data.
 
-<p align="center"><img src="docs/images/screens.png" width="760" alt="The four screens as mirrored by the web page: block clock, outside temperature, weather, sensors"><br>
-<sub>Clock · Outside · Weather · Sensors (green phosphor theme, captured from the device)</sub><br><img src="docs/images/gifs.png" width="760" alt="GIF mode: fire, heart, blob and plasma playing on the panel"><br><sub>GIF mode with the four starter animations (full colour, scanlines on)</sub><br><img src="docs/images/city-gifs.png" width="760" alt="Ten original animations: Soviet panel blocks at night and a cyberpunk set"><br><sub>The city set: Soviet panel blocks with randomly switching windows, a snowy street, and the cyberpunk scenes</sub></p>
+<p align="center"><img src="docs/images/screens.png" width="760" alt="Captured from the device: the clock with weather, three climate pages (outside, living room, bedroom) with thermometer and water-drop icons, and the doorbell and door-open notifications"><br>
+<sub>Clock · Climate (outside, two rooms) · Doorbell · Door open (green phosphor theme, captured from the device)</sub><br><img src="docs/images/gifs.png" width="760" alt="GIF mode: fire, heart, blob and plasma playing on the panel"><br><sub>GIF mode with the four starter animations (full colour, scanlines on)</sub><br><img src="docs/images/city-gifs.png" width="760" alt="Ten original animations: Soviet panel blocks at night and a cyberpunk set"><br><sub>The city set: Soviet panel blocks with randomly switching windows, a snowy street, and the cyberpunk scenes</sub></p>
 
-- **Retro screens.** A PETSCII-style block-digit clock with date, outside temperature, condition and a seconds bar. Big outside temperature with humidity. Animated 16×16 weather icons. Up to four extra sensors.
+- **Three screens, each with its own time.** Which ones rotate, and for how many seconds each (60 by default), is set on the web page.
+  - **Clock:** PETSCII-style block digits that roll like an odometer when they change, a breathing colon, a seconds comet that sweeps smoothly, the date, and the weather from HA: an animated icon, the outside temperature, and the condition and humidity taking turns.
+  - **Climate:** one page for outside and one per room (up to four), with temperature and humidity. MDI-style thermometer and water-drop icons fill up to the reading, the numbers roll in, and the pages slide.
+  - **GIFs:** the next GIF every few seconds while the screen is up.
+- **Smooth.** Rendered at 50 fps, the panel's own refresh rate. Animations run on the clock time, so a slow network request never slows them down.
 - **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 16 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), plus fire, heart, blob and plasma.
-- **Looks like an old monitor.** Green, amber or white phosphor tint, or full colour. LED "scanlines" and a CRT-style wipe between screens.
+- **Looks like an old monitor.** Green, amber or white phosphor tint, full colour, or a custom tint from a colour picker (GIFs keep their own colours). LED "scanlines" and a CRT-style wipe between screens.
+- **Doorbell and door notifications.** The device watches two HA binary sensors itself (no automations needed): the doorbell rings a shaking bell (VISITOR), and the door shows OPEN or CLOSED with a swinging-door animation. Full screen, pulsing border, over everything, and bright enough to see at night.
+- **Safe mode.** If the firmware keeps restarting (four starts in a row that don't last two minutes), it comes up with only Wi-Fi, the web page and OTA, so a fixed build can still be flashed without a USB cable.
+- **Weather in icons.** Animated pixel icons in the spirit of Material Design Icons (what HA uses) for every HA weather condition, plus 8×8 mini icons on the clock.
 - **Home Assistant, optional.** Reads a temperature sensor, a weather entity and four more entities over HA's REST API with a long-lived token. Nothing to install on the HA side. Without HA it's a Wi-Fi clock.
 - **Configured from its own web page.** First boot opens a setup hotspot. After that everything is set at `http://<device-ip>/`, including a live mirror of the panel. HTTP Basic auth, a DNS-rebinding/CSRF guard, OTA updates.
 - **Built from one Pico W and a few wires.** No level shifters, no extra regulator. The Pico's 3.3 V output powers the LED board (≈1.5 W at full white).
@@ -76,10 +83,10 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider |
+| **LIVE** | the panel mirrored as glowing dots, screen buttons, a live brightness slider, notification test buttons |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
-| **DISPLAY** | theme, scanlines, seconds bar, 12/24 h, which screens rotate and for how long, night window with its own brightness (0 = dark) |
-| **HOME ASSISTANT** | URL, token (write-only), **Test connection**, outside-temperature sensor, weather entity, refresh interval, four extra entities with 4-letter labels |
+| **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
+| **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |
 | **TIME** | time zone (list or any POSIX TZ string), NTP server |
 | **NETWORK** | Wi-Fi, device name (DHCP host name) |
 | **SYSTEM** | status, restart, factory reset |
@@ -89,11 +96,19 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 1. In HA: profile → **Security** → **Long-lived access tokens** → **Create token**. A non-admin HA user just for devices is a good idea.
 2. **HOME ASSISTANT** tab: your HA URL with the port (`http://homeassistant.local:8123`, https works too), the token, then **Test connection**.
 3. Entities:
-   - **Outside temperature:** any numeric sensor. If left empty, the weather entity's temperature is used.
    - **Weather:** any `weather.*` entity (condition, temperature, humidity).
-   - **Sensors screen:** up to four entities. °C values show as `20°`.
+   - **Outside temperature / humidity:** numeric sensors. Left empty, the weather entity's values are used.
+   - **Climate screen:** up to four rooms, each a 4-letter label, a temperature sensor and (optionally) a humidity sensor.
+   - **Notifications:** a doorbell `binary_sensor` (on = ringing, e.g. Reolink's `…_visitor`) and a door contact `binary_sensor` (on = open).
 
-One small request per entity, round-robin over the refresh interval, with a 60 s back-off when HA is unreachable or rejects the token.
+One small request per entity: a quick first round after boot, then round-robin over the refresh interval. The doorbell is checked every 2 s and the door every 3 s. Only clean off→on / on→off changes count, so an HA restart or `unavailable` never fires a notification. HA unreachable: retry after 10 s; token rejected: after 60 s.
+
+## Notifications
+
+<p align="center"><img src="docs/images/icons.png" width="760" alt="All pixel icons: weather conditions, the doorbell and door icons, and the 8x8 clock icons, with their animation frames"><br>
+<sub>The icon set with its animation frames: weather (top), doorbell and door, and the 8×8 clock icons</sub></p>
+
+The device polls the doorbell and door sensors itself, so HA needs no automation or `rest_command`. The doorbell shows a shaking bell with **VISITOR**; the door shows **OPEN** or **CLOSED** (closed can be turned off). How long each stays up is set on the HOME ASSISTANT tab. While one is shown, the panel is at least at half brightness, also in the night window. The LIVE tab has buttons to try them, which call `POST /api/notify?event=doorbell|open|closed` (`?clear=1` ends one early).
 
 ## GIFs from Home Assistant
 
@@ -125,11 +140,13 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 
 | Route | |
 |---|---|
-| `GET /api/state` | status: version, uptime, Wi-Fi, HA status, panel link, frames sent |
+| `GET /api/state` | status: version, uptime, Wi-Fi, HA status and last request time, safe mode, panel link, frames sent, current readings |
 | `GET /api/config` · `POST /api/config` | settings as JSON. POST merges a partial patch; empty `wifi.pass` / `ha.token` keep the stored secret |
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
-| `POST /api/screen?n=0..3` | show a screen (clock, outside, weather, sensors) |
+| `POST /api/screen?n=0..2` | show a screen (clock, climate, GIFs) for its time, even if it isn't in the rotation |
 | `POST /api/brightness?v=0..30` | live brightness (Save in the page persists it) |
+| `POST /api/notify?event=doorbell\|open\|closed` · `?clear=1` | show a notification now (test) / end it |
+| `GET /api/icons` | notification + weather icon names |
 | `GET /api/gifs` · `POST /api/gifs` | GIF list + space left · multipart upload (`file`, optional `?name=`) |
 | `GET /api/gifs/file?name=` · `POST /api/gifs/delete?name=` | the GIF itself (previews) · delete |
 | **`POST /api/gifs/play?name=&s=10`** | show one GIF now for `s` seconds, then resume (no `name` = next) |
@@ -147,10 +164,13 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 
 ## Notes and gotchas
 
+- **Safe mode** (`safe_mode` in `/api/state`, `SAFE MODE` on the panel). A reboot counter in RAM that survives a reset (not a power cycle) counts starts that don't reach two minutes of uptime; on the fourth, only Wi-Fi, web and OTA run. An OTA upload resets the counter. To leave it, wait two minutes and restart. In safe mode the device sends the gateway a small UDP packet every 10 s: an idle Pico W was seen dropping off the network for minutes. Don't use `WiFi.ping()` for that, because it blocks until the watchdog fires when ICMP gets no answer.
+- **Keep big objects off the stack.** Core 0 has an 8 KB stack; a 3 KB local canvas overflowed it, corrupted the frame-buffer lock and froze the panel (0.3.2). A core-1 watchdog now reboots if frames stop.
 - **No mDNS.** `MDNS.begin()` (LEAmDNS) hung core 0 right after the Wi-Fi join on this setup, so mDNS is off and `ArduinoOTA.begin(false)` is used. Use the IP.
 - **Watchdog.** A 20 s hardware watchdog reboots the device if core 0 hangs. If core 0 stops looping, core 1 paints `HANG <stage>` on the panel, which is handy when the USB serial dies with it.
 - **OTA leaves its image behind.** The arduino-pico OTA loader never deletes the staged `firmware.bin` (~600 KB) from LittleFS; the firmware removes it at boot (otherwise GIF space is 0).
 - **Brightness 0** is the panel's dimmest step and looks almost dark. 1–30 is the usable range.
+- **HA requests block core 0** for 30–70 ms each (about one a second with the doorbell and door watched). Core 1 keeps streaming the last frame, and the animations are driven by `millis()`, so a request costs a frame or two, never speed.
 - **Power.** The LED board is powered from the Pico's 3V3 regulator. Stock fed ~3.6 V from the battery rail; at 3.3 V full white is ~300 mA, within what the Pico supplies. Never connect 5 V to P18.
 
 ## Repository layout
@@ -158,13 +178,15 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 ```
 firmware/               PlatformIO project (arduino-pico): see src/*.h for module docs
   src/panel.cpp         PIO SPI link to the LED board (core 1, 50 Hz)
-  src/ui.cpp, gfx.cpp   screens, 3x5 font, block digits, weather icons, themes
+  src/ui.cpp, gfx.cpp   screens, notifications, 3x5 font, block digits, themes
+  src/icons.cpp         pixel icons (icons_gen.h is generated by tools/make_icons.py)
   src/ha.cpp            Home Assistant REST client
   src/web_server.cpp    web page + API (web_page.h is the page)
 PROTOCOL.md             the internal mainboard <-> LED-board protocol
 WIRING.md               pads, wiring, power
 docs/REVERSE-ENGINEERING.md   how it was cracked, step by step
 gifs/                   16 original animations (tools/make_starter_gifs.py, tools/make_city_gifs.py)
+tools/                  GIF/icon generators, decoders, grab.py, host/ (screen preview on a computer)
 prototypes/micropython/ the first working frame sender and diagnostics (MicroPython)
 tools/                  capture decoders (UART, SPI, frames -> PNG) + LogicAnalyzer settings
 captures/               sample logic-analyzer captures to try the decoders on

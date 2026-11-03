@@ -4,6 +4,8 @@
 //   GET  /api/config     settings        POST /api/config   merge + save
 //   GET  /api/frame      panel as hex    POST /api/screen?n=
 //   POST /api/brightness?v=              POST /api/ha/test
+//   POST /api/notify?event=doorbell|open|closed (test) or ?clear=1
+//   /api/gifs...  (library, upload, play)  POST /api/test (power test)
 //   POST /api/restart    POST /api/reset
 #pragma once
 #include <functional>
@@ -13,4 +15,5 @@ namespace web {
 void begin(std::function<void(uint8_t changed)> on_change);
 void loop();
 uint32_t last_request_ms();
+void set_safe_mode(bool on);              // reported in /api/state
 }

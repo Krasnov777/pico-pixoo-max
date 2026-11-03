@@ -1,11 +1,12 @@
 // PIXOO-MAX firmware: a Pico W driving a Divoom Pixoo-Max LED board.
 //
 // Core 0 (setup/loop):  WiFi or setup hotspot, web page, Home Assistant,
-//                       NTP time, OTA, rendering the screens at ~25 fps.
+//                       NTP time, OTA, rendering the screens at 50 fps.
 // Core 1 (setup1/loop1): panel link, streaming every frame to the LED
 //                       board at 50 Hz (panel.cpp).
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <DNSServer.h>
 #include <ArduinoOTA.h>
 #include <time.h>
@@ -24,7 +25,9 @@ namespace {
 constexpr uint32_t CONNECT_TIMEOUT_MS = 20000;
 constexpr uint32_t RETRY_MS           = 2UL * 60 * 1000;   // hotspot: retry the network every 2 min
 constexpr uint8_t  JOIN_ATTEMPTS      = 3;                  // failed joins before the setup hotspot opens
-constexpr uint32_t FRAME_MS           = 40;
+constexpr uint32_t FRAME_MS           = 20;                 // 50 fps, the panel's own rate
+constexpr uint32_t STABLE_MS          = 2UL * 60 * 1000;    // up this long = the firmware is fine
+constexpr uint32_t SAFE_AFTER         = 3;                  // quick reboots in a row before safe mode
 
 enum class Net : uint8_t { Connecting, Online, Hotspot };
 Net      net = Net::Connecting;
@@ -35,6 +38,22 @@ DNSServer dns;
 char ap_name[20];
 bool services_up = false;
 bool after_test = false;
+
+// Safe mode: if the firmware keeps rebooting within two minutes of starting
+// (a crash, a watchdog reset), the next start brings up only WiFi, the web page
+// and OTA, so a fixed build can still be uploaded without a USB cable.
+// The counter lives in RAM that survives a reset but not a power cycle.
+constexpr uint32_t BOOT_MAGIC = 0x50584F4F;
+uint32_t boot_magic __attribute__((section(".uninitialized_data")));
+uint32_t boot_count __attribute__((section(".uninitialized_data")));
+bool safe_mode = false;
+
+void count_boot() {
+    if (boot_magic != BOOT_MAGIC) { boot_magic = BOOT_MAGIC; boot_count = 0; }
+    boot_count++;
+    safe_mode = boot_count > SAFE_AFTER;
+    Serial.printf("[boot] start %lu in a row%s\n", boot_count, safe_mode ? ", SAFE MODE" : "");
+}
 
 // Where core 0 is, for the heartbeat that core 1 prints (finds hangs).
 volatile const char* stage = "BOOT";
@@ -89,13 +108,13 @@ void on_online() {
         ArduinoOTA.setPassword(OTA_PASSWORD);
         // The whole upload runs inside ArduinoOTA.handle(); keep the watchdog fed
         // or it reboots the device halfway through (seen at 30-60 %).
-        ArduinoOTA.onStart([] { rp2040.wdt_reset(); });
+        ArduinoOTA.onStart([] { rp2040.wdt_reset(); boot_count = 0; });
         ArduinoOTA.onProgress([](unsigned int, unsigned int) { rp2040.wdt_reset(); });
         ArduinoOTA.begin(false);
         services_up = true;
     }
     Serial.println("[wifi] services up");
-    ui::set_boot(ui::Boot::Online, WiFi.localIP().toString().c_str());
+    ui::set_boot(safe_mode ? ui::Boot::Safe : ui::Boot::Online, WiFi.localIP().toString().c_str());
 }
 
 void net_tick() {
@@ -135,6 +154,7 @@ void brightness_tick() {
                                                : (tm.tm_hour >= c.night_from || tm.tm_hour < c.night_to);
         if (night) level = c.night_bright;
     }
+    if (ui::notice_active() && level < c.bright / 2 + 1) level = c.bright / 2 + 1;   // the doorbell must be seen at night
     static uint8_t last = 255;
     if (after_test) { last = 255; after_test = false; }   // re-apply the normal level after a test
     if (level != last) {
@@ -153,6 +173,8 @@ void on_settings_changed(uint8_t ch) {
 
 void setup() {
     Serial.begin(115200);
+    count_boot();
+    web::set_safe_mode(safe_mode);
     settings::begin();
     gifs::begin();
     apply_time();
@@ -174,9 +196,36 @@ void loop() {
     STAGE("NET");    net_tick();
     STAGE("WEB");    web::loop();
     if (services_up) { STAGE("OTAH"); ArduinoOTA.handle(); }
-    STAGE("HA");     ha::tick();
+    if (!safe_mode) {
+        STAGE("HA"); ha::tick();
+        ha::Event e = ha::take_event();
+        if (e != ha::Event::None) ui::notify(e);
+    } else if (net == Net::Online) {
+        // Nothing else talks in safe mode, and an idle Pico W was seen dropping
+        // off the network for minutes: send the gateway a tiny UDP packet (discard
+        // port) now and then. Not WiFi.ping(): it blocks when ICMP gets no answer.
+        static uint32_t ka_t = 0;
+        if (millis() - ka_t > 10000) {
+            ka_t = millis();
+            STAGE("KEEPALIVE");
+            static WiFiUDP udp;
+            udp.beginPacket(WiFi.gatewayIP(), 9);
+            udp.write((const uint8_t*)"pixoo", 5);
+            udp.endPacket();
+        }
+    }
+    if (boot_count && millis() > STABLE_MS) boot_count = 0;
     STAGE("BRIGHT"); brightness_tick();
     STAGE("RENDER");
+    // Core 1 must keep streaming frames; if it stalls, reboot rather than freeze.
+    static uint32_t last_frames = 0, frames_ok_ms = 0;
+    uint32_t fr = panel::frames_sent();
+    if (fr != last_frames || !panel::powered()) { last_frames = fr; frames_ok_ms = millis(); }
+    else if (millis() - frames_ok_ms > 3000) {
+        Serial.println("[panel] core 1 stalled, rebooting");
+        delay(50);
+        rp2040.reboot();
+    }
     static uint32_t log_t = 0;
     if (millis() - log_t > 5000) {
         log_t = millis();

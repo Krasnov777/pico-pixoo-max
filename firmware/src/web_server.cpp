@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "panel.h"
 #include "gifs.h"
+#include "icons.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -20,6 +21,7 @@ namespace {
 WebServer server(80);
 std::function<void(uint8_t)> changed_cb;
 uint32_t last_req = 0;
+bool safe = false;
 
 // Answer only requests addressed to this device (DNS-rebinding guard) and
 // refuse state changes started by another site (CSRF): the browser would
@@ -91,6 +93,8 @@ void h_state() {
     d["rssi"] = sta ? WiFi.RSSI() : 0;
     d["host"] = settings::get().host;
     d["ha"]   = ha::status_text();
+    d["safe_mode"] = safe;
+    d["ha_ms"] = ha::last_ms();
     d["panel_ok"] = panel::link_ok();
     d["frames"] = panel::frames_sent();
     d["heap"] = rp2040.getFreeHeap();
@@ -102,8 +106,14 @@ void h_state() {
         strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
         d["time"] = buf;
     }
-    JsonArray ex = d["extra"].to<JsonArray>();
-    for (int i = 0; i < settings::EXTRA; i++) ex.add(ha::extra(i).text);
+    JsonArray rs = d["rooms"].to<JsonArray>();
+    for (int i = 0; i < settings::ROOMS; i++) {
+        JsonArray r = rs.add<JsonArray>();
+        r.add(ha::room_temp(i).text);
+        r.add(ha::room_hum(i).text);
+    }
+    d["out"][0] = ha::temp().text;
+    d["out"][1] = ha::humidity().text;
     send_json(d);
 }
 
@@ -193,7 +203,7 @@ void begin(std::function<void(uint8_t)> on_change) {
     server.on("/api/frame", HTTP_GET, h_frame);
     server.on("/api/screen", HTTP_POST, [] {
         if (!auth()) return;
-        ui::show(server.arg("n").toInt());
+        ui::show_manual(server.arg("n").toInt());
         server.send(200, "application/json", "{}");
     });
     server.on("/api/brightness", HTTP_POST, [] {
@@ -241,6 +251,28 @@ void begin(std::function<void(uint8_t)> on_change) {
         ui::play_gif(n.c_str(), (s < 1 ? 1 : s > 600 ? 600 : s) * 1000UL);
         server.send(200, "application/json", "{}");
     });
+    // Test the notifications: /api/notify?event=doorbell|open|closed, or ?clear=1
+    server.on("/api/notify", HTTP_POST, [] {
+        if (!auth()) return;
+        String e = server.arg("event");
+        if (server.hasArg("clear")) ui::notify_clear();
+        else if (e == "doorbell") ui::notify(ha::Event::Doorbell);
+        else if (e == "open")     ui::notify(ha::Event::DoorOpen);
+        else if (e == "closed")   ui::notify(ha::Event::DoorClosed);
+        else { server.send(400, "application/json", "{\"error\":\"event: doorbell, open or closed\"}"); return; }
+        server.send(200, "application/json", "{}");
+    });
+    server.on("/api/icons", HTTP_GET, [] {
+        if (!auth()) return;
+        JsonDocument d;
+        JsonArray n = d["notify"].to<JsonArray>(), w = d["weather"].to<JsonArray>();
+        for (int i = 0; i < icons::count(); i++) {
+            const char* nm = icons::name(i);
+            if (icons::is_notification(i)) n.add(nm);
+            else if (strncmp(nm, "m-", 2)) w.add(nm);
+        }
+        send_json(d);
+    });
     server.on("/api/ha/test", HTTP_POST, [] {
         if (!auth()) return;
         int code = ha::test();
@@ -268,6 +300,7 @@ void begin(std::function<void(uint8_t)> on_change) {
 }
 
 void loop() { server.handleClient(); }
+void set_safe_mode(bool on) { safe = on; }
 uint32_t last_request_ms() { return last_req; }
 
 }  // namespace web

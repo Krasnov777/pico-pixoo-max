@@ -48,7 +48,8 @@ input::placeholder{color:var(--dim);opacity:.7}
 canvas{width:100%;aspect-ratio:1;display:block;image-rendering:pixelated}
 .center{text-align:center}
 table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-align:top}td:first-child{color:var(--dim);white-space:nowrap;width:1%}
-.ex{display:grid;grid-template-columns:2.4fr 1fr 1.2fr;gap:6px;align-items:center;margin-bottom:6px}
+.ex{display:grid;grid-template-columns:.8fr 2fr 2fr 1.1fr;gap:6px;align-items:center;margin-bottom:6px}
+.rot{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;align-items:center;margin-bottom:6px;max-width:420px}
 .ex .v{font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--dim);padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 #msg.bad{background:var(--fg);color:var(--bg);padding:1px 6px;text-shadow:none}
@@ -77,18 +78,24 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
  <div class="center" id="scrbtns"></div>
  <h2>BRIGHTNESS</h2>
  <div class="f"><input type="range" min="0" max="30" data-k="display.bright" id="br_live"><p class="help">0 is the panel's dimmest step, 30 its brightest. Applied immediately; Save keeps it.</p></div>
+ <h2>NOTIFICATION TEST</h2>
+ <p class="intro">What the panel shows when the doorbell rings or the door opens/closes (set up under HOME ASSISTANT).</p>
+ <div class="f"><button data-ev="doorbell">Doorbell</button> <button data-ev="open">Door open</button> <button data-ev="closed">Door closed</button> <button id="n_clear">Clear</button></div>
 </section>
 
 <section class="tab" id="t-display">
  <h2>LOOK</h2>
- <div class="f"><label>Theme</label><select data-k="display.theme" data-n><option value="0">Green phosphor</option><option value="1">Amber phosphor</option><option value="2">White phosphor</option><option value="3">Full colour</option></select>
-  <p class="help">Phosphor themes tint everything in one colour, like an old monitor. Full colour shows the weather icons in colour.</p></div>
+ <div class="f"><label>Theme</label><select data-k="display.theme" data-n><option value="0">Green phosphor</option><option value="1">Amber phosphor</option><option value="2">White phosphor</option><option value="3">Full colour</option><option value="4">Custom colour</option></select>
+  <p class="help">Phosphor themes tint everything in one colour, like an old monitor. Full colour shows the icons in their own colours. Custom colour tints the clock and climate screens in a colour you pick; GIFs keep theirs.</p></div>
+ <div class="f" id="colrow"><label>Colour</label><div class="row" style="align-items:center"><input type="color" data-k="display.color" id="tintc" style="flex:0 0 64px;min-width:64px;height:38px;padding:2px;background:var(--bg);border:1px solid var(--dim)"><span class="help" id="tinthex" style="flex:1"></span></div>
+  <p class="help">Shown on the panel as you pick (saved right away). Bright, saturated colours work best; dark ones make the panel dim.</p></div>
  <div class="f"><label class="chk"><input type="checkbox" data-k="display.scanlines">Scanlines</label><p class="help">Every other LED row slightly dimmer, for a CRT feel.</p></div>
  <div class="f"><label class="chk"><input type="checkbox" data-k="display.secbar">Seconds bar on the clock</label></div>
  <div class="f"><label class="chk"><input type="checkbox" data-k="time.h24">24-hour clock</label></div>
  <h2>SCREENS</h2>
- <div class="f" id="scrchk"></div>
- <div class="f"><label>Seconds per screen</label><input type="number" min="3" max="120" data-k="display.dwell_s" data-n></div>
+ <p class="intro">Which screens take turns, and for how long each stays up. CLIMATE splits its time over its pages (outside + rooms).</p>
+ <div class="rot"><span class="help">SCREEN</span><span class="help">SECONDS</span></div>
+ <div id="scrrot"></div>
  <h2>NIGHT</h2>
  <p class="intro">Between these hours the panel drops to the night brightness. Same hour twice = no night window.</p>
  <div class="row">
@@ -105,13 +112,27 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
  <div class="f"><label>Token</label><input type="password" data-k="ha.token" id="tok" autocomplete="off"><p class="help" id="tokhelp"></p></div>
  <div class="f"><button id="hatest">Test connection</button> <span id="hares"></span></div>
  <h2>ENTITIES</h2>
- <div class="f"><label>Outside temperature</label><input type="text" data-k="ha.temp" placeholder="sensor.outside_temperature"><p class="help">Any numeric sensor. Shown on the clock and the OUTSIDE screen. Empty = take it from the weather entity.</p></div>
- <div class="f"><label>Weather</label><input type="text" data-k="ha.weather" placeholder="weather.forecast_home"><p class="help">A weather entity: condition, temperature, humidity.</p></div>
- <div class="f"><label>Refresh every (s)</label><input type="number" min="10" max="3600" data-k="ha.poll_s" data-n></div>
- <h2>SENSORS SCREEN</h2>
- <p class="intro">Up to four more entities, one per line. The label is up to 4 characters (the panel is 32 pixels wide); °C values show as e.g. 20°.</p>
- <div class="ex"><span class="help">ENTITY</span><span class="help">LABEL</span><span class="help">NOW</span></div>
- <div id="extras"></div>
+ <div class="f"><label>Weather</label><input type="text" data-k="ha.weather" placeholder="weather.forecast_home"><p class="help">A weather entity: condition (icon on the clock), temperature, humidity.</p></div>
+ <div class="row">
+  <div class="f"><label>Outside temperature</label><input type="text" data-k="ha.temp" placeholder="sensor.outside_temperature"><p class="help">Empty = from the weather entity.</p></div>
+  <div class="f"><label>Outside humidity</label><input type="text" data-k="ha.hum" placeholder="sensor.outside_humidity"><p class="help">Empty = from the weather entity.</p></div>
+ </div>
+ <div class="f"><label>Refresh every (s)</label><input type="number" min="10" max="3600" data-k="ha.poll_s" data-n><p class="help">One full round of the sensors above and below, spread over this time.</p></div>
+ <h2>CLIMATE SCREEN</h2>
+ <p class="intro">Up to four rooms, one page each after OUTSIDE. The label is up to 4 characters (the panel is 32 pixels wide). Humidity is optional.</p>
+ <div class="ex"><span class="help">LABEL</span><span class="help">TEMPERATURE</span><span class="help">HUMIDITY</span><span class="help">NOW</span></div>
+ <div id="rooms"></div>
+ <h2>NOTIFICATIONS</h2>
+ <p class="intro">Two binary sensors, checked every 2–3 seconds. The panel lights up (at least half brightness, also at night) with an animation.</p>
+ <div class="row">
+  <div class="f"><label>Doorbell</label><input type="text" data-k="notify.bell" placeholder="binary_sensor.doorbell_visitor"><p class="help">Rings when it turns on.</p></div>
+  <div class="f"><label>Seconds</label><input type="number" min="3" max="120" data-k="notify.bell_s" data-n></div>
+ </div>
+ <div class="row">
+  <div class="f"><label>Door</label><input type="text" data-k="notify.door" placeholder="binary_sensor.front_door"><p class="help">On = open.</p></div>
+  <div class="f"><label>Seconds</label><input type="number" min="2" max="120" data-k="notify.door_s" data-n></div>
+ </div>
+ <div class="f"><label class="chk"><input type="checkbox" data-k="notify.closed">Also show when the door closes</label></div>
 </section>
 
 <section class="tab" id="t-gifs">
@@ -125,7 +146,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
   <div class="f"><label>Seconds per GIF</label><input type="number" min="3" max="300" data-k="display.gif_s" data-n></div>
   <div class="f"><label class="chk" style="margin-top:28px"><input type="checkbox" data-k="display.gif_tint">Tint GIFs with the phosphor colour</label></div>
  </div>
- <p class="help">Turn the GIFS screen on under DISPLAY → SCREENS. From Home Assistant: <code>POST /api/gifs/play?name=NAME&amp;s=10</code> shows one GIF right now (a <code>rest_command</code> with the web login).</p>
+ <p class="help">The GIFS screen (DISPLAY → SCREENS) plays the next GIF every “Seconds per GIF” while it's up. From Home Assistant: <code>POST /api/gifs/play?name=NAME&amp;s=10</code> shows one GIF right now (a <code>rest_command</code> with the web login).</p>
 </section>
 
 <section class="tab" id="t-time">
@@ -154,7 +175,7 @@ table{border-collapse:collapse;width:100%}td{padding:3px 8px 3px 0;vertical-alig
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TABS=[["live","LIVE"],["display","DISPLAY"],["gifs","GIFS"],["ha","HOME ASSISTANT"],["time","TIME"],["net","NETWORK"],["sys","SYSTEM"]];
-const SCREENS=["CLOCK","OUTSIDE","WEATHER","SENSORS","GIFS"];
+const SCREENS=["CLOCK","CLIMATE","GIFS"];
 const TZ=[["Amsterdam / Berlin / Paris","CET-1CEST,M3.5.0,M10.5.0/3"],["London / Lisbon","GMT0BST,M3.5.0/1,M10.5.0"],["Helsinki / Kyiv","EET-2EEST,M3.5.0/3,M10.5.0/4"],["Moscow","MSK-3"],["New York","EST5EDT,M3.10.0,M11.1.0"],["Chicago","CST6CDT,M3.10.0,M11.1.0"],["Los Angeles","PST8PDT,M3.10.0,M11.1.0"],["Tokyo","JST-9"],["UTC","UTC0"]];
 let cfg=null,dirty=false;
 const get=(o,p)=>p.split(".").reduce((a,k)=>a==null?a:a[k],o);
@@ -168,29 +189,36 @@ function ph(p){document.documentElement.dataset.ph=p;localStorage.ph=p}
 $$("[data-ph]").forEach(b=>b.onclick=()=>ph(b.dataset.ph));ph(localStorage.ph||"green");
 // screen buttons + checkboxes
 SCREENS.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>api("/api/screen?n="+i,"POST");$("#scrbtns").append(b," ");
- const l=document.createElement("label");l.className="chk";l.innerHTML=`<input type="checkbox" data-scr="${i}">${s}`;$("#scrchk").append(l)});
-for(let i=0;i<4;i++){const d=document.createElement("div");d.className="ex";d.innerHTML=`<input type="text" data-k="ha.extra.${i}.entity" placeholder="sensor.living_room_temp"><input type="text" maxlength="4" data-k="ha.extra.${i}.label" placeholder="IN"><span class="v" id="xv${i}">--</span>`;$("#extras").append(d)}
+ const d=document.createElement("div");d.className="rot";d.innerHTML=`<label class="chk"><input type="checkbox" data-k="display.rotation.${i}.on">${s}</label><input type="number" min="5" max="3600" data-k="display.rotation.${i}.s" data-n>`;$("#scrrot").append(d)});
+for(let i=0;i<4;i++){const d=document.createElement("div");d.className="ex";d.innerHTML=`<input type="text" maxlength="4" data-k="ha.rooms.${i}.label" placeholder="LIV"><input type="text" data-k="ha.rooms.${i}.temp" placeholder="sensor.living_temperature"><input type="text" data-k="ha.rooms.${i}.hum" placeholder="sensor.living_humidity"><span class="v" id="xv${i}">--</span>`;$("#rooms").append(d)}
 TZ.forEach(([n,v])=>{const o=document.createElement("option");o.value=v;o.textContent=n;$("#tzsel").append(o)});
 $("#tzsel").append(new Option("Custom…",""));
 $("#tzsel").onchange=e=>{if(e.target.value){$("#tz").value=e.target.value;change()}};
 async function api(u,m,b){const r=await fetch(u,{method:m||"GET",headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined});if(!r.ok)throw new Error("HTTP "+r.status);return r.headers.get("content-type")?.includes("json")?r.json():r.text()}
 function fill(){
  $$("[data-k]").forEach(el=>{let v=get(cfg,el.dataset.k);if(el.type=="checkbox")el.checked=!!v;else el.value=v??""});
- $$("[data-scr]").forEach(el=>el.checked=!!(cfg.display.screens&(1<<el.dataset.scr)));
  $("#tokhelp").textContent=cfg.ha.token_set?"A token is saved. Leave empty to keep it.":"No token saved yet.";
  $("#wpasshelp").textContent=cfg.wifi.pass_set?"A password is saved. Leave empty to keep it.":"";
- const m=TZ.find(t=>t[1]==cfg.time.tz);$("#tzsel").value=m?m[1]:"";
+ const m=TZ.find(t=>t[1]==cfg.time.tz);$("#tzsel").value=m?m[1]:"";colrow();
 }
 function collect(){const o={};$$("[data-k]").forEach(el=>{let v=el.type=="checkbox"?el.checked:el.value;if(el.dataset.n!==undefined||el.type=="range"||el.type=="number")v=+v;set(o,el.dataset.k,v)});
- o.ha.extra=[0,1,2,3].map(i=>o.ha.extra[i]);o.display.screens=$$("[data-scr]").reduce((a,el)=>a|(el.checked?1<<el.dataset.scr:0),0);return o}
+ o.ha.rooms=[0,1,2,3].map(i=>o.ha.rooms[i]);o.display.rotation=SCREENS.map((_,i)=>o.display.rotation[i]);return o}
 function change(){dirty=true;$("#save").disabled=false;msg("unsaved changes")}
-$$("[data-k],[data-scr]").forEach(el=>el.addEventListener("input",change));
+$$("[data-k]").forEach(el=>el.addEventListener("input",change));
+// custom colour: show the picker only for that theme, preview live on the panel
+const themeSel=$('[data-k="display.theme"]');
+function colrow(){$("#colrow").style.display=themeSel.value=="4"?"":"none";$("#tinthex").textContent=$("#tintc").value.toUpperCase()}
+themeSel.addEventListener("input",colrow);
+let tintT=0;$("#tintc").addEventListener("input",e=>{colrow();clearTimeout(tintT);tintT=setTimeout(()=>api("/api/config","POST",{display:{theme:4,color:e.target.value}}).then(r=>{cfg.display=r.config.display}).catch(()=>{}),250)});
 $("#br_live").addEventListener("input",e=>api("/api/brightness?v="+e.target.value,"POST").catch(()=>{}));
 $("#save").onclick=async()=>{const p=collect();if(cfg.wifi.ssid!=p.wifi.ssid||p.wifi.pass){if(!confirm("Changing WiFi restarts the device and it joins the new network. Continue?"))return}
  try{const r=await api("/api/config","POST",p);cfg=r.config;fill();dirty=false;$("#save").disabled=true;msg(r.restart?"saved, restarting…":"saved")}catch(e){msg("?SAVE ERROR "+e.message,1)}};
 $("#hatest").onclick=async()=>{$("#hares").textContent="testing…";try{const p=collect();await api("/api/config","POST",{ha:p.ha});const r=await api("/api/ha/test","POST");$("#hares").textContent=r.code==200?"OK, token accepted":"failed: "+(r.code==401?"token rejected":r.code<0?"unreachable":"HTTP "+r.code)}catch(e){$("#hares").textContent="error "+e.message}};
 $("#restart").onclick=()=>confirm("Restart now?")&&api("/api/restart","POST").then(()=>msg("restarting…"));
 $("#reset").onclick=()=>confirm("Erase all settings (WiFi too)? The device comes back as a hotspot.")&&api("/api/reset","POST").then(()=>msg("reset, restarting…"));
+// notification test
+$$("[data-ev]").forEach(b=>b.onclick=()=>api("/api/notify?event="+b.dataset.ev,"POST").then(()=>msg("notification shown")).catch(e=>msg("?NOTIFY ERROR "+e.message,1)));
+$("#n_clear").onclick=()=>api("/api/notify?clear=1","POST");
 // gif library
 const kb=n=>(n/1024).toFixed(1)+" KB";
 async function gifs(){try{const r=await api("/api/gifs");r.files.sort((a,b)=>a.name.localeCompare(b.name));
@@ -221,8 +249,8 @@ async function frame(){if(!$("#t-live").classList.contains("show"))return;try{co
 setInterval(frame,400);
 async function state(){try{const s=await api("/api/state");
  $("#status").textContent=`${s.time||"--:--"} · ${s.wifi} ${s.ip} · HA ${s.ha} · PANEL ${s.panel_ok?"OK":"NO LINK"}`;
- $("#sys").innerHTML=[["Firmware",s.version],["Uptime",Math.floor(s.uptime/60)+" min"],["WiFi",s.wifi+" "+(s.rssi?s.rssi+" dBm":"")],["Address",s.ip+" / "+s.host+".local"],["Home Assistant",s.ha],["Panel",(s.panel_ok?"link ok":"no reply")+", "+s.frames+" frames"],["Free memory",s.heap+" bytes"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
- (s.extra||[]).forEach((v,i)=>{const e=$("#xv"+i);if(e)e.textContent=v});}catch(e){$("#status").textContent="?DEVICE NOT RESPONDING"}}
+ $("#sys").innerHTML=[["Firmware",s.version],["Uptime",Math.floor(s.uptime/60)+" min"],["WiFi",s.wifi+" "+(s.rssi?s.rssi+" dBm":"")],["Address",s.ip+" / "+s.host+".local"],["Home Assistant",s.ha],["Panel",(s.panel_ok?"link ok":"no reply")+", "+s.frames+" frames"],["HA request",s.ha_ms+" ms"],["Free memory",s.heap+" bytes"],["Mode",s.safe_mode?"SAFE MODE (crash loop detected: only web + OTA run)":"normal"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
+ (s.rooms||[]).forEach((v,i)=>{const e=$("#xv"+i);if(e)e.textContent=v.filter(x=>x!="--").join(" ")||"--"});}catch(e){$("#status").textContent="?DEVICE NOT RESPONDING"}}
 setInterval(state,3000);
 (async()=>{try{cfg=await api("/api/config");fill();msg("")}catch(e){msg("?LOAD ERROR",1)}state();tab((location.hash||"#live").slice(1));if(location.hash=="#gifs")gifs()})();
 </script></body></html>)HTML";

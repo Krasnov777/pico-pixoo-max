@@ -4,3 +4,6 @@
 .claude/
 firmware/src/secrets.h
 __pycache__/
+tools/host/preview
+tools/host/preview.dSYM/
+frames.bin

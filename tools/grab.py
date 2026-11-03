@@ -1,5 +1,5 @@
 # Grab what the panel shows right now (GET /api/frame) as a 10x PNG.
-# Usage: python3 grab.py <device-ip> <web-password> <screen 0-3 | -> <out.png>
+# Usage: python3 grab.py <device-ip> <web-password> <screen 0-2 | -> <out.png>
 import sys, zlib, struct, urllib.request, base64
 ip, pw, n, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 auth = {"Authorization": "Basic " + base64.b64encode(f"admin:{pw}".encode()).decode()}

@@ -106,6 +106,16 @@
 29. **OTA** failed at 30–60 %. arduino-pico OTA uses **UDP 2040** (espota's default is 8266), and the upload runs inside `ArduinoOTA.handle()`, so the watchdog killed it. Fixed by feeding the watchdog in `onProgress` (0.1.3).
 30. **Power test** via a `/api/test` white mode: ~1 W normal, ~1.5 W full white at max (5 V USB). The Pico's 3V3 rail copes (~300 mA worst case), so no extra regulator.
 
+## Phase 9: living with it
+
+31. **GIF mode** (0.2): AnimatedGIF from LittleFS, any GIF up to 480 px scaled to 32×32 on the device. The first OTA had left its ~600 KB staging image in LittleFS, so GIF space was 0; the firmware now deletes it at boot.
+32. **Notification freeze** (0.3.2): a 3 KB canvas on core 0's 8 KB stack overflowed into the frame-buffer lock, and core 1 hung. The web page kept answering; only the frame counter stood still. It also broke OTA, because flash writes have to pause core 1. Fixed with a static buffer and a core-1 watchdog.
+33. **Screens reworked, OTA only** (0.4): with the panel back in place and no USB cable at hand, every change went over Wi-Fi. Three things made that safe:
+    - a **host preview** (`tools/host/`) that runs the real screen code on the computer under AddressSanitizer and renders contact sheets;
+    - a **safe mode** that starts only Wi-Fi, web and OTA after four quick restarts in a row (a counter in RAM that survives a reset);
+    - forcing safe mode on purpose before relying on it. That test found two bugs: an idle Pico W dropping off the network, and `WiFi.ping()` blocking until the watchdog fired. An OTA upload still got through during that reboot loop, because the upload runs inside `ArduinoOTA.handle()` with the watchdog fed.
+34. **Doorbell and door without HA automations:** HA history showed the Reolink visitor sensor stays on ~15 s and the door contact ≥ 4 s, so polling every 2–3 s catches every event. It was tested end to end with a temporary HA state entity.
+
 ---
 
 ## Tools that made it possible

@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <string.h>
+#include <ctype.h>
 
 namespace settings {
 namespace {
@@ -24,8 +25,11 @@ void defaults() {
     cfg.ha_poll_s    = 60;
     cfg.bright       = 20;
     cfg.theme        = GREEN;
-    cfg.screens      = (1 << S_CLOCK) | (1 << S_TEMP) | (1 << S_WEATHER);
-    cfg.dwell_s      = 10;
+    cfg.color[0] = 0x3d; cfg.color[1] = 0xc8; cfg.color[2] = 0xff;   // cyan
+    for (int i = 0; i < S_COUNT; i++) { cfg.scr_on[i] = true; cfg.scr_s[i] = 60; }
+    cfg.bell_s       = 20;
+    cfg.door_s       = 8;
+    cfg.door_closed  = true;
     cfg.scanlines    = true;
     cfg.secbar       = true;
     cfg.night_from   = 23;
@@ -56,6 +60,20 @@ bool num(JsonVariantConst v, T& dst, long lo, long hi) {
     return true;
 }
 
+// "#rrggbb" -> rgb; anything else is ignored.
+bool hex_color(JsonVariantConst v, uint8_t (&dst)[3]) {
+    if (!v.is<const char*>()) return false;
+    const char* s = v.as<const char*>();
+    if (s[0] == '#') s++;
+    if (strlen(s) != 6) return false;
+    for (const char* c = s; *c; c++) if (!isxdigit((unsigned char)*c)) return false;
+    unsigned long x = strtoul(s, nullptr, 16);
+    uint8_t n[3] = {(uint8_t)(x >> 16), (uint8_t)(x >> 8), (uint8_t)x};
+    if (!memcmp(n, dst, 3)) return false;
+    memcpy(dst, n, 3);
+    return true;
+}
+
 bool flag(JsonVariantConst v, bool& dst) {
     if (!v.is<bool>()) return false;
     if (dst == v.as<bool>()) return false;
@@ -79,19 +97,33 @@ void to_json(JsonDocument& d, bool with_secrets) {
     d["ha"]["token"]   = with_secrets ? cfg.ha_token : "";
     d["ha"]["token_set"] = cfg.ha_token[0] != 0;
     d["ha"]["temp"]    = cfg.ent_temp;
+    d["ha"]["hum"]     = cfg.ent_hum;
     d["ha"]["weather"] = cfg.ent_weather;
     d["ha"]["poll_s"]  = cfg.ha_poll_s;
-    JsonArray ex = d["ha"]["extra"].to<JsonArray>();
-    for (auto& e : cfg.extra) {
-        JsonObject o = ex.add<JsonObject>();
-        o["entity"] = e.entity;
-        o["label"]  = e.label;
+    JsonArray rs = d["ha"]["rooms"].to<JsonArray>();
+    for (auto& r : cfg.room) {
+        JsonObject o = rs.add<JsonObject>();
+        o["label"] = r.label;
+        o["temp"]  = r.temp;
+        o["hum"]   = r.hum;
     }
+    JsonObject n = d["notify"].to<JsonObject>();
+    n["bell"] = cfg.ent_bell;   n["door"] = cfg.ent_door;
+    n["bell_s"] = cfg.bell_s;   n["door_s"] = cfg.door_s;   n["closed"] = cfg.door_closed;
     JsonObject ds = d["display"].to<JsonObject>();
     ds["bright"] = cfg.bright;     ds["theme"] = cfg.theme;      ds["scanlines"] = cfg.scanlines;
-    ds["screens"] = cfg.screens;   ds["dwell_s"] = cfg.dwell_s;  ds["secbar"] = cfg.secbar;
+    char hex[8];
+    snprintf(hex, sizeof(hex), "#%02x%02x%02x", cfg.color[0], cfg.color[1], cfg.color[2]);
+    ds["color"] = hex;
+    ds["secbar"] = cfg.secbar;
     ds["night_from"] = cfg.night_from; ds["night_to"] = cfg.night_to; ds["night_bright"] = cfg.night_bright;
     ds["gif_s"] = cfg.gif_s;         ds["gif_tint"] = cfg.gif_tint;
+    JsonArray rot = ds["rotation"].to<JsonArray>();
+    for (int i = 0; i < S_COUNT; i++) {
+        JsonObject o = rot.add<JsonObject>();
+        o["on"] = cfg.scr_on[i];
+        o["s"]  = cfg.scr_s[i];
+    }
 }
 
 uint8_t apply(JsonVariantConst p) {
@@ -101,21 +133,33 @@ uint8_t apply(JsonVariantConst p) {
     if (str(t["tz"], cfg.tz) | str(t["ntp"], cfg.ntp)) ch |= CH_TIME;
     if (flag(t["h24"], cfg.h24)) ch |= CH_DISPLAY;
     bool hc = str(h["url"], cfg.ha_url) | str(h["token"], cfg.ha_token, true) | str(h["temp"], cfg.ent_temp)
-            | str(h["weather"], cfg.ent_weather) | num(h["poll_s"], cfg.ha_poll_s, 10, 3600);
+            | str(h["hum"], cfg.ent_hum) | str(h["weather"], cfg.ent_weather) | num(h["poll_s"], cfg.ha_poll_s, 10, 3600);
     // strip a trailing slash from the URL
     size_t ul = strlen(cfg.ha_url);
     if (ul && cfg.ha_url[ul - 1] == '/') cfg.ha_url[ul - 1] = 0;
-    JsonArrayConst ex = h["extra"];
-    for (int i = 0; i < EXTRA && i < (int)ex.size(); i++)
-        hc |= str(ex[i]["entity"], cfg.extra[i].entity) | str(ex[i]["label"], cfg.extra[i].label);
+    JsonArrayConst rs = h["rooms"];
+    for (int i = 0; i < ROOMS && i < (int)rs.size(); i++)
+        hc |= str(rs[i]["label"], cfg.room[i].label) | str(rs[i]["temp"], cfg.room[i].temp) | str(rs[i]["hum"], cfg.room[i].hum);
+    JsonArrayConst ex = h["extra"];                 // config from 0.3.x: four temperature sensors
+    if (rs.isNull())
+        for (int i = 0; i < ROOMS && i < (int)ex.size(); i++)
+            hc |= str(ex[i]["entity"], cfg.room[i].temp) | str(ex[i]["label"], cfg.room[i].label);
+    JsonVariantConst n = p["notify"];
+    hc |= str(n["bell"], cfg.ent_bell) | str(n["door"], cfg.ent_door);
     if (hc) ch |= CH_HA;
-    if (num(ds["bright"], cfg.bright, 0, 30) | num(ds["theme"], cfg.theme, 0, COLOR) | flag(ds["scanlines"], cfg.scanlines)
-        | num(ds["screens"], cfg.screens, 0, (1 << S_COUNT) - 1) | num(ds["dwell_s"], cfg.dwell_s, 3, 120)
+    if (num(n["bell_s"], cfg.bell_s, 3, 120) | num(n["door_s"], cfg.door_s, 2, 120) | flag(n["closed"], cfg.door_closed))
+        ch |= CH_DISPLAY;
+    if (num(ds["bright"], cfg.bright, 0, 30) | num(ds["theme"], cfg.theme, 0, CUSTOM) | hex_color(ds["color"], cfg.color) | flag(ds["scanlines"], cfg.scanlines)
         | flag(ds["secbar"], cfg.secbar) | num(ds["night_from"], cfg.night_from, 0, 23)
         | num(ds["night_to"], cfg.night_to, 0, 23) | num(ds["night_bright"], cfg.night_bright, 0, 30)
-        | num(ds["gif_s"], cfg.gif_s, 3, 300) | flag(ds["gif_tint"], cfg.gif_tint))
+        | num(ds["gif_s"], cfg.gif_s, 3, 250) | flag(ds["gif_tint"], cfg.gif_tint))
         ch |= CH_DISPLAY;
-    if (!cfg.screens) cfg.screens = 1 << S_CLOCK;
+    JsonArrayConst rot = ds["rotation"];
+    for (int i = 0; i < S_COUNT && i < (int)rot.size(); i++)
+        if (flag(rot[i]["on"], cfg.scr_on[i]) | num(rot[i]["s"], cfg.scr_s[i], 5, 3600)) ch |= CH_DISPLAY;
+    bool any = false;
+    for (int i = 0; i < S_COUNT; i++) any |= cfg.scr_on[i];
+    if (!any) cfg.scr_on[S_CLOCK] = true;
     return ch;
 }
 
@@ -139,9 +183,11 @@ void begin() {
     File f = LittleFS.open(PATH, "r");
     if (!f) { Serial.println("[settings] no config, using defaults"); return; }
     JsonDocument d;
-    if (deserializeJson(d, f)) Serial.println("[settings] config unreadable, using defaults");
-    else                       apply(d.as<JsonVariantConst>());
+    bool ok = !deserializeJson(d, f);
     f.close();
+    if (!ok) { Serial.println("[settings] config unreadable, using defaults"); return; }
+    apply(d.as<JsonVariantConst>());
+    if (d["ha"]["rooms"].isNull()) { Serial.println("[settings] migrated the 0.3 config"); save(); }
 }
 
 void factory_reset() {

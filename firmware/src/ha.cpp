@@ -12,15 +12,31 @@ namespace ha {
 namespace {
 
 constexpr uint16_t TIMEOUT_MS  = 3000;
-constexpr uint32_t MIN_STEP_MS = 1500;
-constexpr uint32_t BACKOFF_MS  = 60000;
+constexpr uint32_t BACKOFF_MS  = 60000;   // token rejected
+constexpr uint32_t RETRY_MS    = 10000;   // HA unreachable: retry soon, the doorbell matters
 
-Value   t_val;
+constexpr uint32_t GAP_MS      = 300;     // between any two requests
+constexpr uint32_t BELL_MS     = 2000;    // the doorbell's "visitor" sensor stays on ~15 s
+constexpr uint32_t DOOR_MS     = 3000;    // a door is open for 4 s or more
+constexpr uint8_t  SLOTS       = 3 + 2 * settings::ROOMS;   // temp, weather, hum, rooms (temp, hum)
+
+Value   t_val, h_val;
 Weather w_val;
-Value   x_val[settings::EXTRA];
+Value   r_val[settings::ROOMS][2];
 Status  st = Status::Off;
-uint8_t next_slot = 0;          // 0 = temp, 1 = weather, 2.. = extras
-uint32_t last_req = 0, backoff_until = 0;
+uint8_t next_slot = 0;
+bool first_round = true;        // after boot / a settings change: read everything quickly once
+uint32_t last_req = 0, last_round = 0, backoff_until = 0;
+uint16_t req_ms = 0;
+volatile Event event = Event::None;
+
+// A watched binary_sensor: only clean off->on / on->off transitions count, so
+// HA restarts and "unavailable" never fire a notification.
+struct Watch {
+    int8_t on = -1;             // -1 = unknown
+    uint32_t next = 0;
+};
+Watch bell, door;
 
 WiFiClient       plain;
 WiFiClientSecure secure;
@@ -62,7 +78,7 @@ void failure(int code) {
     if (code == 401 || code == 403) st = Status::AuthError;
     else if (code < 0)              st = Status::Unreachable;
     else return;
-    backoff_until = millis() + BACKOFF_MS;
+    backoff_until = millis() + (code < 0 ? RETRY_MS : BACKOFF_MS);
     Serial.printf("[ha] %s (HTTP %d), pausing\n", status_text(), code);
 }
 
@@ -72,11 +88,13 @@ int get(const char* path, String* body) {
     bool tls = url.startsWith("https://");
     HTTPClient http;
     http.setTimeout(TIMEOUT_MS);
+    uint32_t t0 = millis();
     if (!(tls ? http.begin(secure, url) : http.begin(plain, url))) return HTTPC_ERROR_CONNECTION_FAILED;
     http.addHeader("Authorization", String("Bearer ") + c.ha_token);
     int code = http.GET();
     if (code > 0 && body) *body = http.getString();
     http.end();
+    req_ms = millis() - t0;
     return code;
 }
 
@@ -121,18 +139,36 @@ void read_weather(const char* entity) {
     w_val.ok = true;
 }
 
-bool slot_used(uint8_t s) {
+void read_watch(const char* entity, Watch& w, Event on_ev, Event off_ev) {
+    JsonDocument filter, doc;
+    filter["state"] = true;
+    if (!read_state(entity, doc, filter)) { w.on = -1; return; }
+    const char* s = doc["state"] | "";
+    int8_t on = !strcmp(s, "on") ? 1 : !strcmp(s, "off") ? 0 : -1;
+    if (w.on >= 0 && on >= 0 && on != w.on) {
+        Event e = on ? on_ev : off_ev;
+        if (e != Event::None) {
+            event = e;
+            Serial.printf("[ha] %s -> %s\n", entity, s);
+        }
+    }
+    w.on = on;
+}
+
+const char* slot_entity(uint8_t s) {
     const auto& c = settings::get();
-    if (s == 0) return c.ent_temp[0];
-    if (s == 1) return c.ent_weather[0];
-    return c.extra[s - 2].entity[0];
+    if (s == 0) return c.ent_temp;
+    if (s == 1) return c.ent_weather;
+    if (s == 2) return c.ent_hum;
+    s -= 3;
+    return s & 1 ? c.room[s / 2].hum : c.room[s / 2].temp;
 }
 
 bool configured() {
     const auto& c = settings::get();
     if (!c.ha_url[0] || !c.ha_token[0]) return false;
-    for (uint8_t s = 0; s < 2 + settings::EXTRA; s++) if (slot_used(s)) return true;
-    return false;
+    for (uint8_t s = 0; s < SLOTS; s++) if (slot_entity(s)[0]) return true;
+    return c.ent_bell[0] || c.ent_door[0];
 }
 
 }  // namespace
@@ -142,10 +178,15 @@ void begin() { reconfigure(); }
 void reconfigure() {
     secure.setInsecure();      // LAN HA with a self-signed / private-CA cert is the norm
     t_val = Value{};
+    h_val = Value{};
     w_val = Weather{};
-    for (auto& v : x_val) v = Value{};
+    for (auto& r : r_val) r[0] = r[1] = Value{};
+    bell = Watch{};
+    door = Watch{};
+    door.next = millis() + 1000;    // interleave with the doorbell
     next_slot = 0;
-    last_req = backoff_until = 0;
+    first_round = true;
+    last_req = last_round = backoff_until = 0;
     st = configured() ? Status::Connecting : Status::Off;
 }
 
@@ -156,26 +197,47 @@ void tick() {
     uint32_t now = millis();
     if (backoff_until && (int32_t)(now - backoff_until) < 0) return;
     backoff_until = 0;
+    if (last_req && now - last_req < GAP_MS) return;
+    const auto& c = settings::get();
+
+    // Doorbell and door first: they must be quick.
+    if (c.ent_bell[0] && (int32_t)(now - bell.next) >= 0) {
+        bell.next = now + BELL_MS;
+        read_watch(c.ent_bell, bell, Event::Doorbell, Event::None);
+        last_req = millis();
+        return;
+    }
+    if (c.ent_door[0] && (int32_t)(now - door.next) >= 0) {
+        door.next = now + DOOR_MS;
+        read_watch(c.ent_door, door, Event::DoorOpen, Event::DoorClosed);
+        last_req = millis();
+        return;
+    }
 
     uint8_t used = 0;
-    for (uint8_t s = 0; s < 2 + settings::EXTRA; s++) used += slot_used(s);
+    for (uint8_t s = 0; s < SLOTS; s++) used += slot_entity(s)[0] != 0;
+    if (!used) return;
     // First round as fast as allowed, then spread a full round over poll_s.
-    bool first_round = !t_val.ok && !w_val.ok;
-    uint32_t step = first_round ? MIN_STEP_MS : settings::get().ha_poll_s * 1000UL / used;
-    if (step < MIN_STEP_MS) step = MIN_STEP_MS;
-    if (last_req && now - last_req < step) return;
+    uint32_t step = first_round ? 1000 : settings::get().ha_poll_s * 1000UL / used;
+    if (step < 1000) step = 1000;
+    if (last_round && now - last_round < step) return;
 
-    const auto& c = settings::get();
-    for (uint8_t k = 0; k < 2 + settings::EXTRA; k++) {
+    for (uint8_t k = 0; k < SLOTS; k++) {
         uint8_t s = next_slot;
-        next_slot = (next_slot + 1) % (2 + settings::EXTRA);
-        if (!slot_used(s)) continue;
-        if (s == 0)      read_value(c.ent_temp, "OUT", t_val);
-        else if (s == 1) read_weather(c.ent_weather);
-        else             read_value(c.extra[s - 2].entity, c.extra[s - 2].label, x_val[s - 2]);
+        next_slot = (next_slot + 1) % SLOTS;
+        if (!next_slot) first_round = false;
+        const char* e = slot_entity(s);
+        if (!e[0]) continue;
+        if (s == 0)      read_value(e, "OUT", t_val);
+        else if (s == 1) read_weather(e);
+        else if (s == 2) read_value(e, "HUM", h_val);
+        else {
+            int r = (s - 3) / 2;
+            read_value(e, c.room[r].label, r_val[r][(s - 3) & 1]);
+        }
         break;
     }
-    last_req = millis();
+    last_req = last_round = millis();
 }
 
 int test() {
@@ -183,15 +245,32 @@ int test() {
     if (!c.ha_url[0] || !c.ha_token[0]) return 0;
     if (WiFi.status() != WL_CONNECTED) return -1;
     int code = get("/api/", nullptr);
-    if (code == 200) { st = Status::Ok; backoff_until = 0; last_req = 0; }
+    if (code == 200) { st = Status::Ok; backoff_until = 0; last_req = last_round = 0; }
     else failure(code);
     return code;
 }
 
+Event take_event() {
+    Event e = event;
+    event = Event::None;
+    return e;
+}
+
+const Value& humidity() {
+    static Value v;
+    if (h_val.ok || !w_val.ok || w_val.humidity < 0) return h_val;
+    v.ok = v.numeric = true;
+    v.num = w_val.humidity;
+    snprintf(v.text, sizeof(v.text), "%d%%", w_val.humidity);
+    return v;
+}
+
 const Value&   temp() { return t_val; }
 const Weather& weather() { return w_val; }
-const Value&   extra(int i) { return x_val[i]; }
+const Value&   room_temp(int i) { return r_val[i][0]; }
+const Value&   room_hum(int i) { return r_val[i][1]; }
 Status         status() { return st; }
+uint16_t       last_ms() { return req_ms; }
 
 const char* status_text() {
     switch (st) {
