@@ -88,7 +88,7 @@ A single self-contained page in the firmware (works over the hotspot too), with 
 
 | Tab | What |
 |---|---|
-| **LIVE** | the panel mirrored as glowing dots (10 fps while you play), screen buttons, game picker + arrow pad, a live brightness slider, notification test buttons |
+| **LIVE** | the panel mirrored as glowing dots (paused while you play a game from the page), screen buttons, game picker + arrow pad, a live brightness slider, notification test buttons |
 | **GIFS** | upload (drag and drop), previews, play now, delete, space left, seconds per GIF, tint on/off |
 | **DISPLAY** | theme (with a colour picker for the custom tint), scanlines, seconds bar, 12/24 h, per screen: on/off and seconds, night window with its own brightness |
 | **HOME ASSISTANT** | URL, token (write-only), **Test connection**, weather entity, outside temperature/humidity, refresh interval, four rooms (label, temperature, humidity), doorbell and door sensors with their display times |

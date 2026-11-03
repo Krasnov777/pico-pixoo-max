@@ -4,6 +4,10 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.7.1
+
+- The LIVE tab's panel mirror pauses while you play a game from the page (it showed 10 fps before). Every `/api/frame` costs the device time it needs for the game. The mirror shows PLAYING / watch the panel, and comes back 20 s after the last key.
+
 ## 0.7.0
 
 - **Streaming:** live 32×32 frames from a computer over UDP (`tools/stream.py`: a test pattern, a GIF, or anything ffmpeg can read: video, webcam, a region of the screen). `POST /api/stream` hands out a random session token that every packet must carry. Frames take over the panel while they arrive (notifications stay on top), 1.5 s without one and the rotation is back. `/api/state` shows `streaming`. Measured at 25 fps from the Mac across VLANs.

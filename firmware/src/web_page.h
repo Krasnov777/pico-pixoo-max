@@ -223,13 +223,13 @@ $("#hatest").onclick=async()=>{$("#hares").textContent="testing…";try{const p=
 $("#restart").onclick=()=>confirm("Restart now?")&&api("/api/restart","POST").then(()=>msg("restarting…"));
 $("#reset").onclick=()=>confirm("Erase all settings (WiFi too)? The device comes back as a hotspot.")&&api("/api/reset","POST").then(()=>msg("reset, restarting…"));
 // snake: arrow pad + keyboard; the mirror runs at 10 fps while playing
-let fastUntil=0,game=localStorage.game||"snake";
+let playUntil=0,game=localStorage.game||"snake";
 const GAMES={snake:"Arrows steer the snake.",blocks:"◀ ▶ move, ▲ turns the shape, ▼ drops it.",shooter:"◀ ▶ move the ship, ▲ rapid fire for 3 s, ▼ stops. It fires on its own."};
 function pick(g){game=localStorage.game=g;$$("[data-game]").forEach(b=>b.classList.toggle("on",b.dataset.game==g));
- $("#gamehelp").textContent=GAMES[g]+" The first key takes the game over from the computer (the panel switches to it, the mirror above runs at 10 fps). After 15 s without a key the computer plays again.";$("#gscore").textContent=""}
+ $("#gamehelp").textContent=GAMES[g]+" The first key takes the game over from the computer (the panel switches to it; the mirror above pauses so the device can spend its time on the game: watch the panel). After 15 s without a key the computer plays again.";$("#gscore").textContent=""}
 Object.keys(GAMES).forEach(g=>{const b=document.createElement("button");b.textContent=g.toUpperCase();b.dataset.game=g;b.onclick=()=>pick(g);$("#gamebtns").append(b," ")});pick(game);
 let lastKey=0;
-function play(d){fastUntil=Date.now()+20000;api(`/api/game?game=${game}&dir=${d}`,"POST").then(r=>{$("#gscore").textContent=`SCORE ${r.score}\nHI ${r.best}`}).catch(()=>{})}
+function play(d){if(Date.now()>=playUntil)paused();playUntil=Date.now()+20000;api(`/api/game?game=${game}&dir=${d}`,"POST").then(r=>{$("#gscore").textContent=`SCORE ${r.score}\nHI ${r.best}`}).catch(()=>{})}
 $$("[data-dir]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();play(b.dataset.dir)}));
 const KEYS={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
 document.addEventListener("keydown",e=>{if(!$("#t-live").classList.contains("show")||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const d=KEYS[e.key];if(d){e.preventDefault();const now=Date.now();if(e.repeat&&(game=="snake"||now-lastKey<90))return;lastKey=now;play(d)}});
@@ -263,7 +263,9 @@ const ctx=$("#led").getContext("2d");
 async function frame(){if(!$("#t-live").classList.contains("show"))return;try{const h=await api("/api/frame");ctx.fillStyle="#000";ctx.fillRect(0,0,320,320);
  for(let i=0;i<1024;i++){const r=parseInt(h.substr(i*6,2),16),g=parseInt(h.substr(i*6+2,2),16),b=parseInt(h.substr(i*6+4,2),16);if(!(r|g|b))continue;
   const x=(i%32)*10+5,y=(i>>5)*10+5;ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=6;ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill()}}catch(e){}}
-(async function loop(){await frame();setTimeout(loop,Date.now()<fastUntil?90:400)})();
+// While a game is played from here the mirror stops: every /api/frame costs the device time it needs for the game.
+function paused(){ctx.fillStyle="#000";ctx.fillRect(0,0,320,320);ctx.shadowBlur=0;ctx.fillStyle=getComputedStyle(document.body).color;ctx.font="bold 22px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText("PLAYING",160,150);ctx.font="14px ui-monospace,monospace";ctx.fillText("watch the panel",160,180)}
+(async function loop(){if(Date.now()>=playUntil)await frame();setTimeout(loop,400)})();
 async function state(){try{const s=await api("/api/state");
  $("#status").textContent=`${s.time||"--:--"} · ${s.wifi} ${s.ip} · HA ${s.ha} · PANEL ${s.panel_ok?"OK":"NO LINK"}`;
  $("#sys").innerHTML=[["Firmware",s.version],["Uptime",Math.floor(s.uptime/60)+" min"],["WiFi",s.wifi+" "+(s.rssi?s.rssi+" dBm":"")],["Address",s.ip+" / "+s.host+".local"],["Home Assistant",s.ha],["Panel",(s.panel_ok?"link ok":"no reply")+", "+s.frames+" frames"],["HA request",s.ha_ms+" ms"],["Free memory",s.heap+" bytes"],["Mode",s.safe_mode?"SAFE MODE (crash loop detected: only web + OTA run)":"normal"]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
