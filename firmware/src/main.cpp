@@ -19,6 +19,7 @@
 #include "gifs.h"
 #include "gfx.h"
 #include "web_server.h"
+#include "stream.h"
 
 namespace {
 
@@ -113,6 +114,7 @@ void on_online() {
         ArduinoOTA.begin(false);
         services_up = true;
     }
+    if (!safe_mode) stream::begin();
     Serial.println("[wifi] services up");
     ui::set_boot(safe_mode ? ui::Boot::Safe : ui::Boot::Online, WiFi.localIP().toString().c_str());
 }
@@ -195,6 +197,7 @@ void loop() {
     rp2040.wdt_reset();
     STAGE("NET");    net_tick();
     STAGE("WEB");    web::loop();
+    if (!safe_mode) { STAGE("STREAM"); stream::loop(); }
     if (services_up) { STAGE("OTAH"); ArduinoOTA.handle(); }
     if (!safe_mode) {
         STAGE("HA"); ha::tick();

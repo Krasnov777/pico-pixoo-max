@@ -8,6 +8,7 @@
 #include "gifs.h"
 #include "icons.h"
 #include "games.h"
+#include "stream.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -95,6 +96,7 @@ void h_state() {
     d["host"] = settings::get().host;
     d["ha"]   = ha::status_text();
     d["safe_mode"] = safe;
+    d["streaming"] = stream::active(millis());
     d["ha_ms"] = ha::last_ms();
     d["panel_ok"] = panel::link_ok();
     int hg = games::human_game();
@@ -268,6 +270,13 @@ void begin(std::function<void(uint8_t)> on_change) {
         else if (e == "closed")   ui::notify(ha::Event::DoorClosed);
         else { server.send(400, "application/json", "{\"error\":\"event: doorbell, open or closed\"}"); return; }
         server.send(200, "application/json", "{}");
+    });
+    // Streaming from a computer: POST /api/stream -> {port, token}; ?stop=1 ends it
+    server.on("/api/stream", HTTP_POST, [] {
+        if (!auth()) return;
+        if (server.hasArg("stop")) { stream::stop(); server.send(200, "application/json", "{}"); return; }
+        const char* t = stream::start();
+        server.send(200, "application/json", String("{\"port\":") + stream::PORT + ",\"token\":\"" + t + "\"}");
     });
     // Games: /api/game?game=snake|blocks|shooter&dir=up|right|down|left takes the game over (or plays it)
     server.on("/api/game", HTTP_POST, [] {

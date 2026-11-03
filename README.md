@@ -15,8 +15,9 @@ The Pixoo-Max is a Bluetooth-only, app-controlled pixel display. Inside, its LED
     - **Snake:** smooth half-cell motion. The AI takes the shortest path to the apple only if it can still reach its tail.
     - **Blocks:** randomly generated shapes of 1–4 cells fall into a 10×15 well and full rows clear. The AI tries every rotation and column. Human: ◀ ▶ move, ▲ turns, ▼ drops.
     - **Shooter:** a ship over a scrolling starfield; wobbling drones that shoot back, two-hit rocks and fast zig-zaggers; explosions; waves that get denser; three lives. Human: ◀ ▶ move, ▲ rapid fire. The ship fires on its own.
+- **Live streaming from a computer.** `tools/stream.py` sends 32×32 frames over Wi-Fi (UDP, ~25 fps): a test pattern, any GIF, or with ffmpeg any video, a webcam or a region of your screen (a game running on the computer, for instance). While frames arrive they take over the panel, and 1.5 s after the last one the screens are back. Notifications still show on top.
 - **Smooth.** Rendered at 50 fps, the panel's own refresh rate. Animations run on the clock time, so a slow network request never slows them down.
-- **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 17 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), a self-playing snake game, plus fire, heart, blob and plasma.
+- **GIF mode.** Upload animated GIFs from the web page (drag and drop). 32×32 pixel art, or anything up to 480×480 (Divoom's 320×320 exports) scaled down on the device. They rotate on their own screen, or Home Assistant can show one on demand (`/api/gifs/play`). Comes with 18 original animations drawn for the 32×32 grid: Soviet panel blocks at night with windows switching on and off, a teal snowy street with a glowing lamp, a cyberpunk set (rainy neon skyline, synthwave, buzzing OPEN sign, flying traffic, robotic eye, code rain, code rain with initials, rooftop cat, vending machine), a self-playing snake game, a first-person walk through a torch-lit stone corridor (a tiny raycaster, with an original one-eyed slime and a crystal blaster), plus fire, heart, blob and plasma.
 - **Looks like an old monitor.** Green, amber or white phosphor tint, full colour, or a custom tint from a colour picker (GIFs keep their own colours). LED "scanlines" and a CRT-style wipe between screens.
 - **Doorbell and door notifications.** The device watches two HA binary sensors itself (no automations needed): the doorbell rings a shaking bell (VISITOR), and the door shows OPEN or CLOSED with a swinging-door animation. Full screen, pulsing border, over everything, and bright enough to see at night.
 - **Safe mode.** If the firmware keeps restarting (four starts in a row that don't last two minutes), it comes up with only Wi-Fi, the web page and OTA, so a fixed build can still be flashed without a USB cable.
@@ -114,6 +115,19 @@ One small request per entity: a quick first round after boot, then round-robin o
 
 The device polls the doorbell and door sensors itself, so HA needs no automation or `rest_command`. The doorbell shows a shaking bell with **VISITOR**; the door shows **OPEN** or **CLOSED** (closed can be turned off). How long each stays up is set on the HOME ASSISTANT tab. While one is shown, the panel is at least at half brightness, also in the night window. The LIVE tab has buttons to try them, which call `POST /api/notify?event=doorbell|open|closed` (`?clear=1` ends one early).
 
+## Streaming
+
+```bash
+export PIXOO_PASSWORD=...                                   # the web page password
+python3 tools/stream.py <device-ip> --test                  # moving test pattern
+python3 tools/stream.py <device-ip> --gif party.gif         # a GIF from the computer, no upload
+python3 tools/stream.py <device-ip> --ffmpeg -i video.mp4   # needs ffmpeg (brew install ffmpeg)
+python3 tools/stream.py <device-ip> --crop 640:640:100:200 --ffmpeg -f avfoundation -framerate 30 -i 1
+                                                            # a square of the Mac's screen
+```
+
+How it works: `POST /api/stream` (with the web login) starts a session and returns a random token. Frames then go to UDP port 7777 as three packets each (`"PXS1"`, token, frame number, chunk, chunk count, 1024 RGB bytes), so only someone who can log in can stream. The session ends a minute after the last frame. It uses ~7 KB of RAM on the device. The computer does the capturing and scaling.
+
 ## GIFs from Home Assistant
 
 A `rest_command` shows a GIF when something happens (doorbell, washing done, someone home):
@@ -148,6 +162,7 @@ All routes need HTTP Basic auth and must be addressed to the device itself (Host
 | `GET /api/config` · `POST /api/config` | settings as JSON. POST merges a partial patch; empty `wifi.pass` / `ha.token` keep the stored secret |
 | `GET /api/frame` | the current 32×32 frame as 6144 hex characters |
 | `POST /api/screen?n=0..5` | show a screen (clock, climate, GIFs, snake, blocks, shooter) for its time, even if it isn't in the rotation |
+| `POST /api/stream` · `?stop=1` | start a streaming session: `{port, token}` for `tools/stream.py` (see Streaming) |
 | `POST /api/game?game=snake\|blocks\|shooter&dir=up\|right\|down\|left` | take a game over / play it; returns the score and best |
 | `POST /api/brightness?v=0..30` | live brightness (Save in the page persists it) |
 | `POST /api/notify?event=doorbell\|open\|closed` · `?clear=1` | show a notification now (test) / end it |
@@ -186,6 +201,7 @@ The arduino-pico OTA listens on **UDP 2040** (espota's default 8266 won't answer
 firmware/               PlatformIO project (arduino-pico): see src/*.h for module docs
   src/panel.cpp         PIO SPI link to the LED board (core 1, 50 Hz)
   src/ui.cpp, gfx.cpp   screens, notifications, 3x5 font, block digits, themes
+  src/stream.cpp        UDP frame streaming (tools/stream.py sends)
   src/games.cpp         game screens: dispatch, shared GAME OVER
   src/snake.cpp, blocks.cpp, shooter.cpp   the games, each with its AI
   src/icons.cpp         pixel icons (icons_gen.h is generated by tools/make_icons.py)

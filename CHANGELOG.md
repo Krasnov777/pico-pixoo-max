@@ -4,6 +4,11 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.7.0
+
+- **Streaming:** live 32×32 frames from a computer over UDP (`tools/stream.py`: a test pattern, a GIF, or anything ffmpeg can read: video, webcam, a region of the screen). `POST /api/stream` hands out a random session token that every packet must carry. Frames take over the panel while they arrive (notifications stay on top), 1.5 s without one and the rotation is back. `/api/state` shows `streaming`. Measured at 25 fps from the Mac across VLANs.
+- `dungeon` GIF (`tools/make_game_gifs.py`): a first-person walk around a torch-lit stone corridor, rendered by a small raycaster, with an original one-eyed slime zapped by a crystal blaster (35.8 KB).
+
 ## Unreleased
 
 - Default rotation times: clock 60 s, climate 30 s, GIFs 60 s, each game 30 s (all were 60 s). Saved settings keep their own times.

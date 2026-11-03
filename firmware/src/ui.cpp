@@ -4,6 +4,7 @@
 #include "gifs.h"
 #include "icons.h"
 #include "games.h"
+#include "stream.h"
 
 #include <Arduino.h>
 #include <time.h>
@@ -454,6 +455,14 @@ const Canvas& render(uint32_t ms) {
         apply_theme(out, false);                                // full colour: it should grab attention
         return out;
     }
+    static bool streaming = false;                              // a computer is streaming frames
+    if (stream::active(ms)) {
+        streaming = true;
+        memcpy(out.px, stream::frame(), sizeof(out.px));
+        apply_theme(out, false);                                // its own colours (scanlines still apply)
+        return out;
+    }
+    if (streaming) { streaming = false; start_wipe(ms); screen_since = ms; }
     int hg = games::human_game();                                   // someone is playing: stay on that game
     if (boot == Boot::Online && hg >= 0 && screen != S_SNAKE + hg) show(S_SNAKE + hg);
     bool held = (hold_until && (int32_t)(ms - hold_until) < 0) || (hg >= 0 && screen == S_SNAKE + hg);
