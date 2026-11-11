@@ -116,9 +116,15 @@ void draw_clock(uint32_t ms) {
     uint32_t sub = sub_second(ms);
     static const char* DOW[] = {"SU", "MO", "TU", "WE", "TH", "FR", "SA"};
     static const char* MON[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-    char date[16];
-    snprintf(date, sizeof(date), "%s %d %s", DOW[t.tm_wday], t.tm_mday, MON[t.tm_mon]);   // "SU 1 NOV", fits 32 px
-    cv.text_center(1, date, D);
+    // "WE 11 NOV" in parts with 3 px gaps: a ' ' gap is 4 px, which makes two-digit days 33 px (> 32).
+    char day[4];
+    snprintf(day, sizeof(day), "%d", t.tm_mday);
+    const char* parts[3] = {DOW[t.tm_wday], day, MON[t.tm_mon]};
+    const int GAP = 3;
+    int dw = 2 * GAP;
+    for (auto p : parts) dw += Canvas::text_width(p);
+    int dx = (Canvas::W - dw) / 2;
+    for (auto p : parts) { cv.text(dx, 1, p, D); dx += Canvas::text_width(p) + GAP; }
 
     // HH:MM, each digit rolls when it changes (right to left, like a counter).
     int h = t.tm_hour;
