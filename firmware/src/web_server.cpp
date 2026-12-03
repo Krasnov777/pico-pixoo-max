@@ -279,7 +279,7 @@ void begin(std::function<void(uint8_t)> on_change) {
         const char* t = stream::start();
         server.send(200, "application/json", String("{\"port\":") + stream::PORT + ",\"token\":\"" + t + "\"}");
     });
-    // Games: /api/game?game=snake|blocks|shooter&dir=up|right|down|left takes the game over (or plays it)
+    // Games: /api/game?game=snake|blocks|shooter|maze&dir=up|right|down|left takes the game over (or plays it)
     server.on("/api/game", HTTP_POST, [] {
         if (!auth()) return;
         String d = server.arg("dir"), g = server.hasArg("game") ? server.arg("game") : String("snake");
@@ -287,7 +287,7 @@ void begin(std::function<void(uint8_t)> on_change) {
         int id = -1;
         for (int i = 0; i < games::COUNT; i++) if (g == games::name((games::Id)i)) id = i;
         if (n < 0 || id < 0) {
-            server.send(400, "application/json", "{\"error\":\"game: snake, blocks or shooter; dir: up, right, down or left\"}");
+            server.send(400, "application/json", "{\"error\":\"game: snake, blocks, shooter or maze; dir: up, right, down or left\"}");
             return;
         }
         games::input((games::Id)id, (games::Dir)n);

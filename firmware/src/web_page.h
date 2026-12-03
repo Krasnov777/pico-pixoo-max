@@ -68,7 +68,7 @@ canvas{width:100%;aspect-ratio:1;display:block;image-rendering:pixelated}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
 .now{font-size:13px;color:var(--dim);margin:0 0 12px}.now b{color:var(--fg);font-weight:normal}
 /* GAMES */
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .play{display:flex;gap:28px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0 16px}
 .pad{display:grid;grid-template-columns:repeat(3,68px);grid-auto-rows:58px;gap:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .pad button{font-size:22px;padding:0}
@@ -138,7 +138,7 @@ canvas{width:100%;aspect-ratio:1;display:block;image-rendering:pixelated}
 <section class="tab" id="t-games">
  <div class="card">
   <h2>PICK A GAME</h2>
-  <p class="intro">The panel plays all three on its own. Press any arrow to take over; after 15 s without a key the computer plays again.</p>
+  <p class="intro">The panel plays all four on its own. Press any arrow to take over; after 15 s without a key the computer plays again.</p>
   <div class="seg" id="gamebtns"></div>
   <p class="now" id="gamehelp"></p>
   <div class="play">
@@ -252,7 +252,7 @@ canvas{width:100%;aspect-ratio:1;display:block;image-rendering:pixelated}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const TABS=[["live","LIVE"],["games","GAMES"],["display","DISPLAY"],["gifs","GIFS"],["sys","SYSTEM"]];
-const SCREENS=["CLOCK","CLIMATE","GIFS","SNAKE","BLOCKS","SHOOTER"];
+const SCREENS=["CLOCK","CLIMATE","GIFS","SNAKE","BLOCKS","SHOOTER","MAZE"];
 const JUMP=[["status","STATUS"],["ha","HOME ASSISTANT"],["rooms","ROOMS"],["notify","NOTIFICATIONS"],["time","TIME"],["wifi","WI-FI"],["device","DEVICE"]];
 const TZ=[["Amsterdam / Berlin / Paris","CET-1CEST,M3.5.0,M10.5.0/3"],["London / Lisbon","GMT0BST,M3.5.0/1,M10.5.0"],["Helsinki / Kyiv","EET-2EEST,M3.5.0/3,M10.5.0/4"],["Moscow","MSK-3"],["New York","EST5EDT,M3.10.0,M11.1.0"],["Chicago","CST6CDT,M3.10.0,M11.1.0"],["Los Angeles","PST8PDT,M3.10.0,M11.1.0"],["Tokyo","JST-9"],["UTC","UTC0"]];
 let cfg=null,dirty=false;
@@ -308,7 +308,7 @@ $("#restart").onclick=()=>confirm("Restart now?")&&api("/api/restart","POST").th
 $("#reset").onclick=()=>confirm("Erase all settings (Wi-Fi too)? The device comes back as a hotspot.")&&api("/api/reset","POST").then(()=>msg("reset, restarting…"));
 // games: picker, arrow pad, keyboard
 let game=localStorage.game||"snake";
-const GAMES={snake:"Arrows steer the snake.",blocks:"◀ ▶ move, ▲ turns the shape, ▼ drops it.",shooter:"◀ ▶ move the ship, ▲ rapid fire for 3 s, ▼ stops. It fires on its own."};
+const GAMES={snake:"Arrows steer the snake.",blocks:"◀ ▶ move, ▲ turns the shape, ▼ drops it.",shooter:"◀ ▶ move the ship, ▲ rapid fire for 3 s, ▼ stops. It fires on its own.",maze:"▲ steps forward, ◀ ▶ turn, ▼ turns around. Grab the gold, find the green door before the bar runs out."};
 function score(r,me){$("#gs").textContent=r.score??"--";$("#ghi").textContent=r.best??"--";$("#gwho").textContent=me?"YOU PLAY":"COMPUTER PLAYS"}
 function pick(g){if(!GAMES[g])g="snake";game=localStorage.game=g;$$("[data-game]").forEach(b=>b.classList.toggle("on",b.dataset.game==g));$("#gamehelp").textContent=GAMES[g];score({},false)}
 Object.keys(GAMES).forEach(g=>{const b=document.createElement("button");b.textContent=g.toUpperCase();b.dataset.game=g;b.onclick=()=>pick(g);$("#gamebtns").append(b)});pick(game);

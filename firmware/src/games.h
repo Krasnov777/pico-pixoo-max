@@ -1,4 +1,4 @@
-// The game screens (SNAKE, BLOCKS, SHOOTER). Each game plays itself when
+// The game screens (SNAKE, BLOCKS, SHOOTER, MAZE). Each game plays itself when
 // nobody is playing; an arrow from the web page (POST /api/game?game=&dir=)
 // hands it to a human until the game is over and nobody has pressed anything
 // for a while. A game's clock only runs while it is drawn, so it pauses when
@@ -10,9 +10,9 @@
 namespace games {
 
 enum Dir : int8_t { UP, RIGHT, DOWN, LEFT };
-enum Id : uint8_t { SNAKE, BLOCKS, SHOOTER, COUNT };
+enum Id : uint8_t { SNAKE, BLOCKS, SHOOTER, MAZE, COUNT };
 
-const char* name(Id g);                  // "snake", "blocks", "shooter"
+const char* name(Id g);                  // "snake", "blocks", "shooter", "maze"
 void draw(Id g, Canvas& c, uint32_t ms);  // advances the game to `ms`, then draws it
 void input(Id g, Dir d);                 // a human takes over (the other games go back to the AI)
 int  human_game();                       // the game a human is playing, or -1
@@ -25,7 +25,7 @@ void game_over(Canvas& c, uint32_t since_ms, uint16_t score, bool human, uint16_
 
 }  // namespace games
 
-// Each game implements this (snake.cpp, blocks.cpp, shooter.cpp).
+// Each game implements this (snake.cpp, blocks.cpp, shooter.cpp, maze.cpp).
 #define GAME_API(ns)                                   \
     namespace ns {                                     \
     void draw(Canvas& c, uint32_t ms);                 \
@@ -38,3 +38,4 @@ void game_over(Canvas& c, uint32_t since_ms, uint16_t score, bool human, uint16_
 GAME_API(snake)
 GAME_API(blocks)
 GAME_API(shooter)
+GAME_API(maze)

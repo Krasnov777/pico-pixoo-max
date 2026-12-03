@@ -4,6 +4,11 @@ Firmware versions are `FW_VERSION` in `firmware/platformio.ini`. The running
 one is on the web page's SYSTEM tab and in `/api/state` (`version`). Settings
 live in `/config.json` on LittleFS and survive every update below.
 
+## 0.8.0
+
+- **New game: MAZE**, a first-person maze drawn with a raycaster (textured stone walls, distance fog, floor and ceiling gradients). Every level is a new random maze with gold gems in some dead ends and a green exit door in the dead end furthest from the start; a time bar along the top. Gem = 1 point, exit = 5. Mazes grow from 6×6 to 10×10 cells. The computer plays with the right-hand rule and gets lost after 1–3 levels (a game ≈ 3 min). Human: ▲ steps forward, ◀ ▶ turn, ▼ turns around. New screen 6 in the rotation (30 s by default), `game=maze` on `/api/game`, a MAZE button on the GAMES tab.
+- **SNAKE no longer gets stuck:** chasing its own tail could settle into a cycle where the apple never became safe, so the computer's game never ended (in a simulation: once in ~450 games, then forever, since the game pauses off-screen). After a few laps without an apple it now goes for the apple anyway, or crashes. 40 simulated hours: 4,235 games, no stalls.
+
 ## 0.7.5
 
 - **Web page reworked:** every tab is a column of cards, and settings rows put the label on the left and the control on the right (stacked on phones).

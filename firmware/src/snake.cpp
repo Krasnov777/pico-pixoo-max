@@ -36,6 +36,7 @@ Phase phase = OVER;
 bool is_human = false, careless = false;
 uint16_t points = 0, best_score = 0;
 int target = 20;                            // apples before the AI gets careless
+int since_apple = 0;                        // AI steps since the last apple (loop breaker)
 uint32_t last_step = 0, phase_at = 0, last_input = 0, eaten_at = 0;
 int planned = -1;                           // the next head cell, drawn half-way for smooth motion
 bool have_plan = false;                     // AI: `planned` is its next move (state is fixed between steps)
@@ -101,6 +102,14 @@ int ai_move() {
     if (careless) return step_to(seg(0), dir);              // straight on until it hits something
     block_body();
     int n = apple >= 0 ? bfs(seg(0), apple) : -1;
+    // Chasing its own tail can settle into a cycle where the apple never becomes
+    // safe, and the game would never end (seen after ~450 games). After a few laps
+    // without an apple, go for it anyway, or give up and crash if it can't.
+    if (since_apple > 2 * len + 60) {
+        if (n > 0) return path_[0];
+        careless = true;
+        return step_to(seg(0), dir);
+    }
     if (n > 0) {
         // The snake after eating: the path reversed, then the old body (one longer).
         int m = 0;
@@ -148,6 +157,7 @@ void new_game(bool human_game, uint32_t ms) {
     for (int i = 0; i < 3; i++) occ[body[i]] = true;
     dir = RIGHT;
     points = 0;
+    since_apple = 0;
     careless = false;
     is_human = human_game;
     target = 12 + rnd() % 25;
@@ -196,6 +206,7 @@ void step(uint32_t ms) {
     head_i = (head_i + 1) % CELLS;
     body[head_i] = next;
     occ[next] = true;
+    since_apple = grows ? 0 : since_apple + 1;
     if (grows) {
         len++;
         points++;

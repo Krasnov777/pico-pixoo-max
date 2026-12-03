@@ -400,7 +400,7 @@ void draw(uint8_t s, uint32_t ms) {
         case S_CLOCK:   draw_clock(ms); break;
         case S_CLIMATE: draw_climate(ms); break;
         case S_GIF:     draw_gif(ms); break;
-        case S_SNAKE: case S_BLOCKS: case S_SHOOTER: games::draw((games::Id)(s - S_SNAKE), cv, ms); break;
+        case S_SNAKE: case S_BLOCKS: case S_SHOOTER: case S_MAZE: games::draw((games::Id)(s - S_SNAKE), cv, ms); break;
     }
 }
 

@@ -27,7 +27,7 @@ void defaults() {
     cfg.theme        = GREEN;
     cfg.color[0] = 0x3d; cfg.color[1] = 0xc8; cfg.color[2] = 0xff;   // cyan
     // clock 60 s, climate 30 s, GIFs 60 s, each game 30 s
-    static const uint16_t SECS[S_COUNT] = {60, 30, 60, 30, 30, 30};
+    static const uint16_t SECS[S_COUNT] = {60, 30, 60, 30, 30, 30, 30};
     for (int i = 0; i < S_COUNT; i++) { cfg.scr_on[i] = true; cfg.scr_s[i] = SECS[i]; }
     cfg.bell_s       = 20;
     cfg.door_s       = 8;

@@ -6,7 +6,7 @@
 //   POST /api/brightness?v=              POST /api/ha/test
 //   POST /api/notify?event=doorbell|open|closed (test) or ?clear=1
 //   POST /api/stream (UDP frame streaming session, see stream.h)
-//   POST /api/game?game=snake|blocks|shooter&dir=up|right|down|left (play)
+//   POST /api/game?game=snake|blocks|shooter|maze&dir=up|right|down|left (play)
 //   /api/gifs...  (library, upload, play)  POST /api/test (power test)
 //   POST /api/restart    POST /api/reset
 #pragma once
